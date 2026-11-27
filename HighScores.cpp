@@ -3,7 +3,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "HighScores.h"
-#include <fstream.h>
+#include <fstream>
+using namespace std;
 #include <stdlib.h>
 #include <string.h>
 
@@ -36,7 +37,7 @@ int HighScores::Open ()
 	char* token = new char [MAX_LENGTH];
 	char* buffer = new char [MAX_LENGTH];
 	ifstream infile;
-	infile.open("scores.xml", ios::nocreate);		//opens file containing high scores
+	infile.open("scores.xml");		//opens file containing high scores
 	if (infile.is_open())						 	//File is open
 	{
 		
@@ -114,8 +115,12 @@ void HighScores::AddHigh (int score, char* name, int place)
 
 void HighScores::SaveScore (HWND hwnd)
 {
+	ifstream exists("scores.xml");				//ofstream has no ios::nocreate in standard C++; only write if the file already exists
+	if (!exists.is_open())
+		return;
+	exists.close();
 	ofstream outfile;
-	outfile.open("scores.xml", ios::nocreate);		//opens file containing high scores
+	outfile.open("scores.xml");		//opens file containing high scores
 	if (outfile.is_open())
 	{
 		outfile << "<scorelist>\n";

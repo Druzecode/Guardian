@@ -57,10 +57,10 @@ int					Fire				(HWND hwnd, HBITMAP hShip, HBITMAP hShot, int move, int cyClient
 void				NewGame				(HWND hwnd);
 void				EndGame				(HWND hwnd);
 LRESULT	CALLBACK	WndProc				(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
-BOOL	CALLBACK	DlgProc				(HWND hNDlg, UINT message, UINT wParam, LONG lParam);
-BOOL	CALLBACK	NameDlgProc			(HWND hNDlg, UINT message, UINT wParam, LONG lParam);
-VOID	CALLBACK	TimerProc			(HWND hwnd, UINT message, UINT iTimerID, DWORD dwTime);
-BOOL	CALLBACK	ScoreDlgProc		(HWND hSDlg, UINT message, UINT wParam, LONG lParam);
+INT_PTR	CALLBACK	DlgProc				(HWND hNDlg, UINT message, WPARAM wParam, LPARAM lParam);
+INT_PTR	CALLBACK	NameDlgProc			(HWND hNDlg, UINT message, WPARAM wParam, LPARAM lParam);
+VOID	CALLBACK	TimerProc			(HWND hwnd, UINT message, UINT_PTR iTimerID, DWORD dwTime);
+INT_PTR	CALLBACK	ScoreDlgProc		(HWND hSDlg, UINT message, WPARAM wParam, LPARAM lParam);
 
 
 /*********************************************************************************
@@ -353,8 +353,8 @@ LRESULT CALLBACK WndProc (HWND hwnd, UINT message,
 				case MCI_NOTIFY_SUCCESSFUL:				//repeat music when it ends
 				{
 					mciGeneric.dwCallback = 0;
-					mciSendCommand (wDeviceID, MCI_STOP, MCI_WAIT, (DWORD) (LPMCI_GENERIC_PARMS) &mciGeneric) ;
-					mciSendCommand (wDeviceID, MCI_CLOSE, MCI_WAIT, (DWORD) (LPMCI_GENERIC_PARMS) &mciGeneric) ;
+					mciSendCommand (wDeviceID, MCI_STOP, MCI_WAIT, (DWORD_PTR) (LPMCI_GENERIC_PARMS) &mciGeneric) ;
+					mciSendCommand (wDeviceID, MCI_CLOSE, MCI_WAIT, (DWORD_PTR) (LPMCI_GENERIC_PARMS) &mciGeneric) ;
 					PlayMusic (hwnd, mciPlay, mciOpen, wDeviceID);
 				}
 			}
@@ -444,7 +444,7 @@ LRESULT CALLBACK WndProc (HWND hwnd, UINT message,
 *	 the game.
 *
 ******************************************************************/
-BOOL CALLBACK DlgProc (HWND hDlg, UINT message, UINT wParam, LONG lParam)
+INT_PTR CALLBACK DlgProc (HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	switch (message)
 	{
@@ -473,7 +473,7 @@ BOOL CALLBACK DlgProc (HWND hDlg, UINT message, UINT wParam, LONG lParam)
 *
 ******************************************************************/
 
-BOOL CALLBACK NameDlgProc (HWND hNDlg, UINT message, UINT wParam, LONG lParam)
+INT_PTR CALLBACK NameDlgProc (HWND hNDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	static HWND		hEdit;
 	switch (message)
@@ -506,7 +506,7 @@ BOOL CALLBACK NameDlgProc (HWND hNDlg, UINT message, UINT wParam, LONG lParam)
 *
 ******************************************************************/
 
-BOOL CALLBACK ScoreDlgProc (HWND hSDlg, UINT message, UINT wParam, LONG lParam)
+INT_PTR CALLBACK ScoreDlgProc (HWND hSDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	static HWND		hStaticN, hStaticS;
 	static TCHAR	Names[511], Scores[511];
@@ -545,7 +545,7 @@ BOOL CALLBACK ScoreDlgProc (HWND hSDlg, UINT message, UINT wParam, LONG lParam)
 *
 *********************************************************************************/
 
-VOID CALLBACK TimerProc (HWND hwnd, UINT message, UINT iTimerID, DWORD dwTime)
+VOID CALLBACK TimerProc (HWND hwnd, UINT message, UINT_PTR iTimerID, DWORD dwTime)
 {
 	static HDC	hdc, hdcShot;				//hanles to Device Contexts for the main window, and for the shot image
 	hdc	= GetDC (hwnd);
@@ -659,16 +659,16 @@ int PlayMusic (HWND hwnd, MCI_PLAY_PARMS &mciPlay, MCI_OPEN_PARMS &mciOpen, WORD
 	mciOpen.lpstrDeviceType  = NULL ;
 	mciOpen.lpstrElementName = music;
 	mciOpen.lpstrAlias       = NULL ;
-	mciSendCommand (0, MCI_OPEN, MCI_WAIT | MCI_OPEN_ELEMENT, (DWORD) (LPMCI_OPEN_PARMS) &mciOpen) ;
+	mciSendCommand (0, MCI_OPEN, MCI_WAIT | MCI_OPEN_ELEMENT, (DWORD_PTR) (LPMCI_OPEN_PARMS) &mciOpen) ;
 	wDeviceID = mciOpen.wDeviceID ;
 
 	// Begin playing
                
-	mciPlay.dwCallback = (DWORD) hwnd ;
+	mciPlay.dwCallback = (DWORD_PTR) hwnd ;
 	mciPlay.dwFrom     = 0 ;
 	mciPlay.dwTo       = 0 ;
                
-	mciSendCommand (wDeviceID, MCI_PLAY, MCI_NOTIFY, (DWORD) (LPMCI_PLAY_PARMS) &mciPlay) ;
+	mciSendCommand (wDeviceID, MCI_PLAY, MCI_NOTIFY, (DWORD_PTR) (LPMCI_PLAY_PARMS) &mciPlay) ;
 
 	return 0;
 }
@@ -710,8 +710,8 @@ void EndGame (HWND hwnd)
 	int temp;
 	//Stop music, and restart it
 		mciGeneric.dwCallback = 0;    
-		mciSendCommand (wDeviceID, MCI_STOP, MCI_WAIT, (DWORD) (LPMCI_GENERIC_PARMS) &mciGeneric) ;  
-		mciSendCommand (wDeviceID, MCI_CLOSE, MCI_WAIT, (DWORD) (LPMCI_GENERIC_PARMS) &mciGeneric) ;
+		mciSendCommand (wDeviceID, MCI_STOP, MCI_WAIT, (DWORD_PTR) (LPMCI_GENERIC_PARMS) &mciGeneric) ;  
+		mciSendCommand (wDeviceID, MCI_CLOSE, MCI_WAIT, (DWORD_PTR) (LPMCI_GENERIC_PARMS) &mciGeneric) ;
 
 	player.pause = true;
 	KillTimer(hwnd, MOVE_LEFT);

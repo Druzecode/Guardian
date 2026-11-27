@@ -1,6 +1,6 @@
 
 #ifndef GLOBALS_H
-#define BLOBALS_H
+#define GLOBALS_H
 
 
 

@@ -1,0 +1,36 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Guardian is a 2001 student project (CST 238 final project): a Win32 game where the player moves a ship along the bottom of the screen and shoots falling rocks, comets and aliens before they reach a cargo ship. It is written in pre-standard C++ against the raw Win32 API (GDI, no MFC) and was built with **Visual C++ 6.0** (`Guardian.dsw` / `Guardian.dsp`). It has no tests, no linter, no build scripts and no README.
+
+## Building and running
+
+- The only build definition is the VC6 project, `Guardian.dsp`. Open `Guardian.dsw` in VC6, or upgrade it with a modern Visual Studio. No Visual Studio install was found on this machine, so nothing has been built here.
+- The source was ported for modern MSVC, but **this has not been compiled** (no compiler on this machine). Changes made: `HighScores.cpp` uses `<fstream>` / `using namespace std`; the dialog procs are `INT_PTR CALLBACK (HWND, UINT, WPARAM, LPARAM)`; `TimerProc` takes `UINT_PTR`; MCI calls cast to `DWORD_PTR`; the `Globals.h` include guard is fixed; the Release config in `Guardian.dsp` now links `htmlhelp.lib comctl32.lib winmm.lib`. Expect further errors (e.g. `%hs` `wsprintf`, `TCHAR`/MBCS, `for`-scope rules) on first real build.
+- `ios::nocreate` has no standard equivalent, so `HighScores::SaveScore` first probes for `scores.xml` and returns without writing if it is missing, preserving the old behavior.
+- Link dependencies are `htmlhelp.lib comctl32.lib winmm.lib`, plus the usual Win32 libs. `htmlhelp.h` is vendored in the repo, but `htmlhelp.lib` is not (it ships with the HTML Help Workshop / Windows SDK).
+- `Game/` holds a prebuilt `Guardian.exe` with `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. Every runtime file is opened by relative path from the **current working directory**: `Guardian Music.wav` (MCI looped music), `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. `Game/` does **not** contain `Guardian Music.wav`; it exists only in the repo root, so copy it into `Game/` for music to play (or run from the root, which has copies of all of them). Bitmaps are compiled into the exe through `Script1.rc`.
+- `Guardian.ncb`, `Guardian.opt`, `Guardian.plg` and `Script1.aps` are VC6 IDE artifacts, not source.
+
+## Architecture
+
+All gameplay is driven by **Win32 timers on the UI thread**; there is no game loop. Constants for the timer IDs (`NEW_ROCK`, `MOVE_ROCK`, `MOVE_LEFT`/`MOVE_RIGHT`, `SHOOT`, `WAIT_FIRE`, `MOVE_SHOTS`) are in `Globals.h`. All timers route to one `TimerProc` in `Guardian.cpp`:
+- `NEW_ROCK` spawns an enemy. `MOVE_ROCK` advances rocks and checks for ship collisions and missed rocks; three misses, or a hit, costs a life. `MOVE_SHOTS` advances shots and runs the hit test. Key down and key up start and stop the movement and fire timers; the `wait`/`waitl`/`waitr` flags suppress key auto-repeat.
+- Difficulty: `Player::AddScore` raises the level every 500 points and then `SendMessage`s `TIMER_UPDATE`. That is a custom message ID (3000), not `WM_USER`-based. `WndProc` handles it by shortening the spawn interval and, every third level, re-arming `MOVE_ROCK`. Every fourth level grants an extra life.
+
+Key structure:
+- **`Guardian.cpp`** holds `WinMain`, `WndProc`, the dialog procs, `TimerProc`, `NewGame`/`EndGame` and MCI music. Game state lives in **file-scope globals**: `GameRocks`, `PlayerShots`, `player`, `move` (the ship's x offset from screen center), the hit/shot/lost counters, and the bitmap handles.
+- **`Rocks` / `Shots`** are hand-rolled singly linked lists (`first`/`current`/`index`) of `Rock` / `Shot` nodes. The list classes own drawing, movement, collision and removal. When a big rock is hit, `Rocks::SplitRock` replaces it with two small rock halves.
+- **Enemy type is identified by bitmap dimensions**, not by an enum. In `Rock.cpp`, width 95 is a big rock (it splits), 98 is a comet, height 90 is an alien and 50 is a small rock. `Rocks.cpp` branches on these magic numbers to place explosions. Keep them in sync if you change sprites.
+- **Rendering is immediate-mode GDI.** Objects `BitBlt` directly to a `GetDC` DC as they move, and `InvalidateRect` erases the previous position through the background brush. `WM_PAINT` redraws only the cargo ship, the player ship and the status bar; the `DrawRocks` call there is commented out. Explosion animations block the UI thread with `Sleep`.
+- **`HighScores`** (owned by `Player`) reads and writes `scores.xml` with a line-by-line `strtok` parser. It is not a real XML parser, so the file must keep the exact one-tag-per-line, tab-indented layout, with exactly 5 `<info>` entries.
+
+## Known quirks (don't "fix" accidentally, but be aware)
+
+- `LockList`/`UnLockList` are effectively no-ops. `Shots.cpp` calls `CreateSemaphore` without storing the handle, and `RockSema` is never created. Everything runs on one thread anyway.
+- The rock list is cleared by explicitly calling the destructor, `GameRocks.~Rocks()`, on the global.
+- `WM_KEYUP` and `WM_COMMAND` in `WndProc` fall through into the next `case`, because `return 0` / `break` are missing or misplaced.
+- `ID_FILE_EXIT` sends `WM_DESTROY` directly instead of calling `DestroyWindow`.
