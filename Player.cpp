@@ -68,32 +68,10 @@ int Player::AddScore(HWND hwnd, Rocks &GameRocks, int x)
 {
 	int level2;
 	Score += x;
-	//Looks at the player's score, and moves them up one level when it reaches a certain number
-	if (Score < 500)
-		level2 = 1;
-
-	//Increases the level at a certain point amount
-	else if (Score > 500 && Score < 1000)
-		level2 = 2;
-	else if (Score > 1000 && Score < 1500)
-		level2 = 3;
-	else if (Score > 1500 && Score < 2000)
-		level2 = 4;
-	else if (Score > 2000 && Score < 2500)
-		level2 = 5;
-	else if (Score > 2500 && Score < 3000)
-		level2 = 6;
-	else if (Score > 3000 && Score < 3500)
-		level2 = 7;
-	else if (Score > 3500 && Score < 4000)
-		level2 = 8;
-	else if (Score > 4000 && Score < 4500)
-		level2 = 9;
-	else if (Score > 4500 && Score < 5000)
-		level2 = 10;
-	else if (Score > 5000 && Score < 5500)
-		level2 = 11;
-	else if (Score > 5500)
+	//One level per 500 points (a score of exactly 500 is level 2), capped at level 12.
+	//Negative scores stay at level 1.
+	level2 = (Score < 500) ? 1 : (Score / 500) + 1;
+	if (level2 > 12)
 		level2 = 12;
 
 	//Doesn't allow players to go back a level if their score drops
