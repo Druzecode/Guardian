@@ -3,7 +3,7 @@
 Regenerates every PNG under `dotnet/Guardian.Game/Content/Textures/` from the original BMPs in the repo root. Output is deterministic (fixed seed), so re-running produces identical files.
 
 ```
-pip install pillow          # only dependency (no numpy)
+pip install -r tools/art/requirements.txt   # Pillow only (no numpy)
 python tools/art/build_all.py   # run from the repo root
 ```
 

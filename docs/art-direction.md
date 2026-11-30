@@ -1,6 +1,6 @@
 # Guardian – Art Direction Spec (.NET / MonoGame port)
 
-Status: **draft for Lead Developer review** (task D1). No final assets exist yet.
+Status: **revision 2 (task D3)**, applying the Lead Developer's review `review-L2.md` section 1 against 506f26e. Assets from D2 exist (`dotnet/Guardian.Game/Content/`, built by `tools/art/`). Source citations below were re-checked against the C++ files.
 Inputs: `CLAUDE.md`, `docs/design-discovery.md`, `docs/build-plan.md`, and the original BMPs in the repo root (inspected: sizes, palettes and a contact sheet of every used sprite).
 
 ## 0. Decisions this spec builds on
@@ -15,7 +15,7 @@ Inputs: `CLAUDE.md`, `docs/design-discovery.md`, `docs/build-plan.md`, and the o
 
 **Design principle:** a player who remembers the 2001 game should recognise every object at a glance. Modernization = transparency, smoother shading, light and motion. It is not new shapes.
 
-**Sizing principle (important for the `EnemyType` table):** every object has a **logical size** in the 790×570 canvas. Logical sizes and gameplay hitboxes are **identical to the originals**, with no exceptions. Modern textures are authored at **2× the logical size** and drawn into a destination rectangle of the logical size, so the classic (1×) and modern (2×) texture sets are interchangeable with no gameplay or layout code changes. The data table references logical sizes only.
+**Sizing principle (important for the `EnemyType` table):** every object has a **logical size** in the 790×570 canvas. Logical sizes and gameplay hitboxes are **identical to what the original code actually draws and tests**, which is not always the bitmap size: the ship bitmap is 75×75 but is blitted 74×74 (`Player.cpp:60`), the shot bitmap is 8×30 but is blitted 8×29 (`Shot.cpp:48`), and split halves are drawn 45 tall but hit-tested 40 tall (`Rock.cpp:78`). Modern textures are authored at **2× the bitmap size** and drawn from a source rectangle of 2× the draw size into a destination rectangle of the logical (draw) size, so the classic (1×) and modern (2×) texture sets are interchangeable with no gameplay or layout code changes. The data table references logical sizes only. The textures themselves are unchanged from D2 (ship 150×150, shot 16×60); only the source rectangles are smaller.
 
 ## 1. Palette and overall look
 
@@ -77,50 +77,70 @@ All sizes are in logical px (790×570 canvas). "Texture" is the modern PNG size 
 
 | Sprite | Original source | Logical size | Modern texture | Classic texture | **Gameplay hitbox** | Notes |
 |---|---|---|---|---|---|---|
-| Ship | `bmp00001.bmp` (`IDB_SHIP`) | 75×75 | 150×150 | 75×75 | **74×75**, left-aligned (the original `Rock::HitShip` uses `x..x+74`) | Draw x = `cx/2 − 39 + move` as before |
+| Ship | `bmp00001.bmp` (`IDB_SHIP`) | **74×74** (bitmap 75×75, drawn clipped) | 150×150 | 75×75 | **74×74**, left-aligned. X: `Rock::HitShip` uses `shipx..shipx+74` (`Rock.cpp:177`). Y: band `cy−154 < y < cy−80` = 74 tall (`Rocks.cpp:247`) | Draw x = `cx/2 − 39 + move` (`Player.cpp:34`), blit 74×74 from (0,0) (`Player.cpp:60`). Draw source rect (0,0,74·s,74·s) with s = 1 (classic) or 2 (modern); the dropped last column holds a few wing-tip pixels in the original too |
 | Small rock | `BMP00002.BMP` | 50×45 | 100×90 | 50×45 | **50×45** | Grey noise ellipse → lit ellipse (same silhouette) |
 | Big rock | `BIG.BMP` | 95×45 | 190×90 | 95×45 | **95×45** | Elongated ellipse; splits on hit |
-| Big-rock halves | reuse `BMP00002.BMP` | 50×45 | 100×90 | 50×45 | **50×45** | The original spawns halves as small rocks (`Rock.cpp:66`), so they are the **same sprite and size as the small rock**. See variant note below |
+| Big-rock halves | reuse `BMP00002.BMP` | 50×45 (draw) | 100×90 | 50×45 | **50×40** (`y2 = y1 + 40`) | Halves are constructed as small rocks, `Rock.cpp:63-81` (split logic `Rocks.cpp:171-209`), so they are the **same sprite as the small rock** and are drawn 50×45, but the hit test uses height 40, so the bottom 5 px are not hittable. See variant note below |
 | Comet | `BMP00003.BMP` | 40×90 | 80×180 | 40×90 | **40×90** | White teardrop, bulb leading (down), tail up |
 | Alien | `BMP00007.BMP` | 98×45 | 196×90 | 98×45 | **98×45** | Flying saucer, three green dome lights |
-| Player shot | `BMP00005.BMP` (`IDB_SHOT2`, 8×30) | 8×30 | 16×60 | 8×30 | **8×30** | Glow is a **separate** additive sprite, so the hitbox stays 8×30 |
+| Player shot | `BMP00005.BMP` (`IDB_SHOT2`, 8×30) | **8×29** (bitmap 8×30, drawn clipped, `Shot.cpp:48`) | 16×60 | 8×30 | **not a rectangle.** Only the shot's top y is tested, against `y1−20 ≤ y ≤ y2` of the rock (`Rock.cpp:159`), and its two x edges are tested one at a time against `x1 < x < x2` (`Rock.cpp:161`) | Draw source rect (0,0,8·s,29·s). Glow is a **separate** additive sprite with no hitbox. Hit-testing logic is specified by Developer #1's gameplay reference, not by the sprite size |
 | Shot glow | new (generated) | 24×54 | 48×108 | – | none | Additive halo drawn under the shot, centred on it. Visual only |
-| Cargo ship | `BMP00011.BMP` (`IDB_CARGO`) | 400×70 | 800×140 | 400×70 | **none** (never hit) | See 2.3 |
+| Cargo ship | `BMP00011.BMP` (`IDB_CARGO`) | 400×70 (original draws 400×50) | 800×140 | 400×70 | **none** (never hit) | See 2.3 |
 | Ship explosion | `id_shipe.bmp`, `bmp00012–14` | 75×75 ×4 frames | particles (below) | 75×75 ×4 | none | Classic = 4 original frames |
 | Enemy explosion | `BMP00008–10` | 48×48 ×3 frames | particles (below) | 48×48 ×3 | none | Classic = 3 original frames |
 | Ship icon (HUD lives) | derived from ship | 28×28 | 56×56 | – | none | |
 
 ### 2.2 Size changes versus the originals (the list the Lead Dev asked for)
 
-**There are no changes to any logical sprite size or hitbox.** For the `EnemyType` data table use exactly:
+**There are no changes to any logical sprite size or hitbox versus what the original code draws and tests.** (Revision 2 corrects three places where rev 1 used the bitmap size instead: ship, shot and halves.) For the `EnemyType` data table and `GameConfig` use exactly:
 
-| EnemyType | Logical size (w×h) | Hitbox (w×h) | Original ID |
+| Object | Draw size (w×h) | Hit size (w×h) | Original ID / source |
 |---|---|---|---|
 | SmallRock | 50×45 | 50×45 | width 50 |
 | BigRock | 95×45 | 95×45 | width 95 |
-| RockHalf | 50×45 | 50×45 | (small rock, spawned by split) |
+| Rock half (split product, not a separate enemy type) | 50×45 | **50×40** | `Rock.cpp:63-81`; give `EnemyDefinition` a hit-height (or hit-inset) field rather than a `RockHalf` enum value |
 | Comet | 40×90 | 40×90 | height 90 |
 | Alien | 98×45 | 98×45 | width 98 |
-| Player ship | 75×75 | 74×75 | – |
-| Player shot | 8×30 | 8×30 | – |
+| Player ship | **74×74** | **74×74** | `Player.cpp:60`, `Rock.cpp:177`, `Rocks.cpp:247` |
+| Player shot | **8×29** | n/a (top-y vs `y1−20..y2`, x edges tested separately) | `Shot.cpp:48`, `Rock.cpp:159-161` |
 
 Things that **do** differ, none of which touch the data table:
 1. **Texture resolution** is 2×, but drawn into the logical rectangle.
-2. **Alpha:** the original black background becomes transparent, so the visible silhouette (rather than the black rectangle) is the sprite's edge. Hitboxes still use the full logical rectangle, as in the original. Ellipse corners are therefore "hit" even though they are transparent, which is a deliberate preservation of original feel.
+2. **Alpha:** the original black background becomes transparent, so the visible silhouette (rather than the black rectangle) is the sprite's edge. Rock, comet and alien hit tests use the full logical rectangle, as in the original. Ellipse corners are therefore "hit" even though they are transparent, which is a deliberate preservation of original feel.
 3. **Cargo ship visible area:** see 2.3.
 4. **Explosion frames** are replaced by particle effects in modern mode (section 4).
 5. **Shot glow and engine glow** are extra additive sprites that extend past the logical rectangle. They have no hitbox and don't affect the table.
 
 **Optional deviation, off by default, Lead Dev / user to decide.** Rect hitboxes feel unfair at two spots: the narrow comet tail (top ~35 px of a 40×90 rect is mostly empty) and the ellipse corners. If playtesting says so, a tuned `HitInset` field per EnemyType (e.g. comet 32×70 aligned to the bulb) is a one-line data-table change. I recommend building the field (default `0,0,0,0`) and **not** using it until the game is playable.
 
-**Halves variant.** The original gives both halves the identical small-rock sprite and a diagonal drift. For modern mode I'd like to give halves a visible "freshly cracked" look (a hot-orange rim fading over ~0.4 s, tint only, applied with `SpriteBatch` color), using the same texture and size. This is optional polish (nice-to-have), no separate asset.
+**Halves variant.** The original gives both halves the identical small-rock sprite and a diagonal drift (±20 px start offset). For modern mode I'd like to give halves a visible "freshly cracked" look (a hot-orange rim fading over ~0.4 s) using the same texture and size. A `SpriteBatch` colour tint can only *multiply*, so it cannot add a rim: this needs a second additive draw of the same sprite or a shader. Nice-to-have, lowest priority, no separate asset.
 
-### 2.3 Cargo ship and layout anchors
-- The original blits only the **top 50 rows** of the 400×70 cargo image at `y = cyClient − 70` (`Guardian.cpp:235`), centred horizontally (`x = cx/2 − 200`). Art authored as 400×70, so the full image is drawn in the new version (`y = 570 − 70 = 500`). The extra 20 rows are the hull's lower edge, as authored.
-- The art shows the cargo ship's bow/cockpit seen from behind (teal and silver wedge). Modern version: add window lights (amber), an additive teal engine/shield strip along the top edge, and slow pulse. Silhouette unchanged.
-- Ship Y = `cyClient − 154`; shot spawn Y = `cyClient − 175`; missed-rock line = `cyClient − 30`; ship horizontal clamp is `SHIP_MOVE` from each edge. **Spec assumption:** `cyClient` = 570 in the new game.
+### 2.3 Cargo ship, playfield and layout anchors
+- The original blits only the **top 50 rows** of the 400×70 cargo image at `y = cyClient − 70` (`Guardian.cpp:235`), centred horizontally (`x = cx/2 − 200`). The bottom 20 rows were most likely hidden under the status bar, which covered roughly `cy−22..cy`; that is an inference, not something the code states. The new version draws all 70 rows.
+- The art shows the cargo ship's bow/cockpit seen from behind (teal and silver wedge). In the 400×70 image the hull's top edge is at row 24 at the centre and row 49 at the left/right edges; rows 0–23 are transparent. Modern version: add window lights (amber), an additive teal engine/shield strip along the top edge, and slow pulse (nice-to-have). Silhouette unchanged.
 
-> **Open question for the Lead Dev:** in the original, `cyClient` was the *client area* of an 790×570 *outer* window minus the status bar, so the effective playfield was probably ~480 px tall (the ship sat at roughly y≈326, not 416). In the new fixed 790×570 canvas, the same formulas yield about 90 px more fall distance. Options: (a) keep the formulas with `cyClient = 570` and tune fall speeds, (b) use `cyClient ≈ 480` and give the HUD/cargo ship the rest of the canvas. I lean **(a)**: the HUD overlays the top 32 px (section 3), and the extra distance only lengthens reaction time slightly. Please confirm by measuring the original.
+**Playfield decision (resolves rev-1 open question 1).** The Lead Developer measured the original: `cyClient` is the whole client rect (`Guardian.cpp:199-201`, `:416-419`; the status bar is a child window overlaying its bottom and does not reduce it), which is **774×511** on Windows 11 at 96 DPI. So the ship top was at 511−154 = 357, not ~326, and my "≈480 / option (a)" numbers were wrong. Adopted instead:
+- Keep the **790×570** canvas. The game world is **790 wide × 510 tall** (`PlayfieldHeight = 510`, the original's 511 rounded), and **world y is drawn at screen y = world y + 60** (`PlayfieldTopOffset = 60`). Fall distance therefore matches the original and no speed retuning is needed.
+- The top 60 screen px hold the HUD bar (32 px) plus space for the level banner and breathing room. Rocks spawn at world y 0 = screen y 60, just under the bar.
+- The starfield covers the whole 790×570 canvas. The HUD bar panel has a soft gradient tail from y=32 to y=60 (70% → 0% alpha), so spawning enemies do not visibly "pop" at the world edge.
+
+Anchors (the formulas are the original's, `cy` = 510 in world space; the ship x formula is `cx/2 − 39 + move`, `Player.cpp:34`; shot x offset −6; shot-hit window 20 px above the rock top; ship clamp `SHIP_MOVE` 15 each side; spawn margin 20 px; half drift ±20 px):
+
+| Anchor | Formula | World y | Screen y |
+|---|---|---|---|
+| Ship top | `cy−154` | 356 | 416 |
+| Ship band (74 tall) | `cy−154 … cy−80` | 356–430 | 416–490 |
+| Shot spawn | `cy−175` | 335 | 395 |
+| Rocks shootable only while `y2 <` | `cy−155` | 355 | 415 |
+| Cargo top, full 70 rows | `cy−70` | 440 | 500 |
+| Miss line (rock `y2 ≥`) | `cy−30` | 480 | 540 |
+
+These are in the Lead Developer's `GameConfig` as world-y constants; this table is for the art/HUD side. The ship, shots and cargo ship in the contact sheet scene use the screen-y column.
+
+### 2.3a Rendering notes (from the Lead Developer's review)
+- **Draw 2× textures straight to the backbuffer** with a scale matrix (canvas → window, letterboxed) and `SamplerState.LinearClamp`. Drawing 2× textures into a 790×570 render target with `PointClamp` throws the extra detail away and then blurs it again on the upscale. Use a render target only for post-processing (bloom) and for **classic mode**, where nearest-neighbour (`PointClamp`) is what we want.
+- **HUD text is drawn at window resolution**, not into the logical canvas: lay out in logical coordinates, multiply by the window scale, and draw with no canvas scale matrix. Bake each `SpriteFont` size at 1× and 2× (14/28, 18/36, 28/56, 48/96) and pick the nearest at or above the needed pixel size, so text stays sharp. "Unscaled by game effects" in section 3 still means the HUD does not shake.
+- **Content pipeline** (MGCB, `MonoGame.Content.Builder.Task`, `mgfxc` Windows-only; net10.0 untested by the Lead Developer) is owned by the Lead Developer. `tools/art/` produces only the PNGs.
 
 ### 2.4 Explosion effects (what replaces the frames)
 
@@ -133,14 +153,14 @@ Things that **do** differ, none of which touch the data table:
 | `fx_ring` | 64×64 | 128×128 | Thin shockwave ring, scales 0.2→1.6 over 0.3 s |
 | `fx_flash` | 1×1 | 1×1 | White pixel for full-screen flash overlay |
 
-Explosion footprint should roughly match the originals: enemy ≈ 48×48 and ship ≈ 75×75 core with particles spreading to ~1.5× that.
+Explosion footprint should roughly match the originals: enemy ≈ 48×48 and ship ≈ 74×74 core with particles spreading to ~1.5× that.
 
 ## 3. HUD and screens (replace the status bar, menus and dialogs)
 
 Layout grid: 790×570, 16 px outer margin, 8 px base spacing unit. All HUD elements are drawn last, unscaled by game effects (the HUD does not shake).
 
 ### 3.1 In-game HUD
-A single translucent **top bar**, 790×32, panel style from 1.2, with three zones. It overlays the playfield: enemies spawn below it, and the bar is semi-transparent.
+A single translucent **top bar**, 790×32, panel style from 1.2, with three zones. It sits in the 60 px strip above the world (section 2.3: world y 0 = screen y 60), so enemies spawn below it and never underneath it. All y values in this section are **screen** y.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
@@ -157,9 +177,9 @@ A single translucent **top bar**, 790×32, panel style from 1.2, with three zone
 | Lives | x≈610, right-aligned group | One 28×28 ship icon per life (up to 7 shown, then "×n"). Lost life: icon flashes red and fades out over 300 ms. Extra life: icon pops in with a green flash |
 | Accuracy | x=774, right-aligned | "ACC" + `hits/shots`% (shows "--" before the first shot). 14 px |
 
-**Cargo-breach indicator** (the "3 missed rocks = a life" mechanic, not shown in the original status bar): three small 12×12 pips in a row, centred on the cargo ship's top edge at `y≈488`. Empty = dim teal outline, filled = `#FF3B30` with a small glow. They reset when a life is lost. Cheap and makes the rule legible.
+**Cargo-breach indicator** (the "3 missed rocks = a life" mechanic, not shown in the original status bar): three small 12×12 pips (8 px gap, 52 px wide in total, centred on x=395) at **screen y 506–518**. That is inside the cargo image's transparent top band (image top = screen y 500; the hull's crest is at image row 24, screen y 524, at the centre), so the pips sit just above the hull and below the ship band (ends at 490). Empty = dim teal outline, filled = `#FF3B30` with a small glow. They reset when a life is lost. Cheap and makes the rule legible.
 
-**Floating score text:** +10/+15/+25/+30 in 14 px bold, rises 24 px over 0.6 s while fading, at the enemy's centre. A missed rock shows its penalty in red above the miss line (`cyClient − 30`). Nice-to-have, since the HUD already shows the score.
+**Floating score text:** +10/+15/+25/+30 in 14 px bold, rises 24 px over 0.6 s while fading, at the enemy's centre. A missed rock shows its penalty in red at the miss line (world y 480, screen y 540). Nice-to-have, since the HUD already shows the score.
 
 Minimum text size on screen: 12 px at 790×570 logical. Contrast: HUD text against panel ≥ 7:1.
 
@@ -169,7 +189,7 @@ All screens are full-canvas states, keyboard-only (Up/Down + Enter, Esc to go ba
 | Screen | Replaces | Content |
 |---|---|---|
 | **Title / main menu** | `File` menu | Logo "GUARDIAN" (display face, 48 px, teal glow), slow-moving ship + a couple of drifting rocks as backdrop. Items: New Game · High Scores · How to Play · About · Quit. Footer shows the last pilot name |
-| **Name entry** | Name dialog | Panel ~420×200: "ENTER PILOT NAME", text field with blinking cursor (max 12 chars, same limit as the original; Lead Dev to confirm), Enter to confirm, Esc to go back. Pre-filled with the last name. Appears before a new game, as in the original |
+| **Name entry** | Name dialog | Panel ~420×200: "ENTER PILOT NAME", text field with blinking cursor (max 12 chars: **our modern choice**; the original dialog accepted up to 50 characters, `Guardian.cpp:490`, with no limit on the edit control, `Script1.rc:105`), Enter to confirm, Esc to go back. Pre-filled with the last name. Appears before a new game, as in the original |
 | **High scores** | High-scores dialog | Panel ~500×360, top-5 table: rank, name, score (right-aligned, mono). The player's fresh entry is highlighted in teal with a short pulse. "Press any key" footer. Also reachable from the menu and game over |
 | **About** | About dialog | Panel ~460×300: logo, "Original 2001 – CST 238 final project", "Modernized in .NET / MonoGame", version, key credits. Lead Dev supplies the text. No legal copy invented by me |
 | **Pause** | `P` pause | Dim overlay 50% black over the frozen field (stars keep drifting very slowly; everything else frozen). Centre: "PAUSED", items Resume (P / Esc) · Quit to menu. Music ducked, not stopped |
@@ -188,10 +208,11 @@ Covered in section 4: a centred banner below the HUD (y≈120).
 | 1 | Parallax starfield | **Must** | Section 1.3 |
 | 2 | Transparent sprites (alpha) | **Must** | Section 2 |
 | 3 | Enemy explosion particles (replaces `Sleep` frames) | **Must** | ~20 sparks + 6 smoke puffs (rocks: + 4 debris; comet: more sparks, blue-white; alien: green-tinted core). 0.5 s total. Non-blocking: the game keeps running |
-| 4 | Ship-hit sequence (replaces the 4-frame ship explosion + `Sleep`) | **Must** | White flash on the ship (60 ms), ~60 particles + `fx_ring`, ship hidden, 1.2 s respawn with ~1.5 s invulnerability blink (alpha 40/100%, 8 Hz). Needs a Lead Dev decision on whether play continues during the 1.2 s |
+| 4 | Ship-hit sequence (replaces the 4-frame ship explosion + `Sleep`) | **Must** | White flash on the ship (60 ms), ~60 particles + `fx_ring`, ship hidden, 1.2 s respawn with ~1.5 s invulnerability blink (alpha 40/100%, 8 Hz). Non-blocking: **accepted by the team manager** (the original froze ~230 ms). Because a life loss also clears every rock (`Guardian.cpp:599`), the invulnerability time is a tuning value and may be shortened |
+| 4a | Life-loss mass clear (the wipe in `Guardian.cpp:599`) | **Must** | Visual for the rock wipe, which rev 1 lacked: a `fx_ring` shockwave expanding from the ship to beyond the screen edges over 0.5 s (scale ≈ 0.2 → 14), and each on-screen rock exploding as the ring reaches it (chain, nearest first, ≤ 40 ms apart), using a reduced burst (6 sparks, 2 smoke, no debris) to stay in the particle budget. Visual only: no points |
 | 5 | Shot glow + muzzle flash | **Must** | `fx_glow` under each shot; 80 ms muzzle flash at the ship nose |
 | 6 | Engine glow | Should | Two additive teal flickers under the ship; length follows movement |
-| 7 | Hit flash on rocks | Should | 60 ms white tint when a big rock is hit and splits, with a small spark burst |
+| 7 | Hit flash on rocks | Should | 60 ms flash when a big rock is hit and splits, with a small spark burst. Implement as a second additive draw of the same sprite (a tint can only multiply, so it cannot go white) |
 | 8 | Level-up banner | **Should** (cheap) | "LEVEL n" in 48 px display face, centred at y≈120. Scales 0.8→1.0 and fades in over 200 ms, holds 900 ms, fades out 300 ms. Plays alongside the existing level logic. Extra-life levels add "+1 LIFE" in green below. Does not pause play |
 | 9 | Floating score text | Nice | Section 3.1 |
 | 10 | Cargo-ship damage flash | Should | When a rock is missed: pip fills, 150 ms red rim glow on the cargo ship's top edge, small camera nudge |
@@ -199,7 +220,7 @@ Covered in section 4: a centred banner below the HUD (y≈120).
 | 12 | Bloom post-process | Nice | Section 1.4. Toggle in settings |
 | 13 | Nebula layer | Nice | Section 1.3 |
 | 14 | Alien pulse lights | Nice | Dome lights cycle brightness at 2 Hz |
-| 15 | Cracked rim on rock halves | Nice | Section 2.2 |
+| 15 | Cracked rim on rock halves | Nice (lowest) | Section 2.2. Needs a second additive draw or a shader |
 | 16 | Classic-mode toggle | Stretch | Swaps texture set to `classic/`, disables 2–14 and plays the original 3/4-frame explosions (frame time ≈ 80–150 ms per frame, as in the original, but non-blocking), no glow, black background. Needs a `TextureSet` abstraction in the content loader |
 
 **Accessibility / comfort rules (apply to all):** no flash faster than 3 per second; a single "Reduce effects" setting turns off shake, full-screen flash and bloom, and shortens particle counts to 50%; never convey state by color alone (lives are icons, breach pips are fill-state, not just color).
@@ -211,13 +232,14 @@ Covered in section 4: a centred banner below the HUD (y≈120).
 ### 5.1 Tooling
 - **Python 3 + Pillow** scripts under `tools/art/` (outside the content folder, so the content folder contains only deliverables). Python and Pillow are already available in the dev environment. No new runtime dependency for the game.
 - Scripts are deterministic and committed. Re-running regenerates every PNG from the original BMPs plus a small committed parameter file. Nothing is hand-edited in a binary editor, so every asset is reproducible and reviewable in diffs.
-- `tools/art/make_classic.py`: BMP → PNG at 1× (exact pixels). Background removal: flood fill from the image edges over `(0,0,0)` pixels to alpha = 0 (not a global color key, so black inside the sprite, such as the ship's cockpit, stays opaque). The shot `BMP00005` has a red/black stripe pattern. Check by eye whether black is transparent there. Explosion frames: black → alpha derived from luminance (so the fire edges soften instead of leaving a black halo).
-- `tools/art/make_modern.py`: classic → 2×:
-  1. Edge-aware upscale (Scale2x/EPX, then a light 3×3 median to kill dither noise) on the alpha-cleaned 1× sprite.
-  2. Quantize regions to the palette ramps in 1.2 (e.g. `#C0C0C0` → hull ramp, `#008080` → teal ramp), then add light: top-left key light highlight, bottom-right shade, 1 px darker rim for contrast. This keeps silhouette and layout of the original.
+- `tools/art/make_classic.py`: BMP → PNG at 1× (exact pixels). Background removal: flood fill from the image edges over `(0,0,0)` pixels to alpha = 0 (not a global color key, so black inside the sprite, such as the ship's cockpit, stays opaque). The shot `BMP00005` (two red 2 px beams with a black gap) and the 3 enemy explosion frames use a plain black colour key instead (every black pixel transparent).
+- `tools/art/make_modern.py`: classic → 2× (as built in D2):
+  1. Palette remap of the 16 original colours to the ramps in 1.2 (e.g. `#C0C0C0` → hull mid, `#008080` → teal), then edge-aware upscale (EPX twice = 4×) and a Lanczos reduction to 2× in premultiplied alpha, which gives anti-aliased edges.
+  2. Light pass: top-left key light, a luminance bevel across colour boundaries, highlight on top edges and shade on bottom edges. This keeps silhouette and layout of the original.
   3. Rocks (speckled noise in the originals): regenerate shading procedurally inside the original ellipse mask (lit-sphere shading + low-frequency noise + a few craters), keeping the mask exactly. Comet: procedural gradient teardrop inside the original mask. These two are the only places where pixels are re-synthesized rather than upscaled, because dither noise does not upscale well.
-  4. Ship/alien/cargo: upscaled + hand-tuned color remap + glow overlays (ship engines, alien dome lights, cargo windows).
-  5. Alpha is **premultiplied** at the end (MonoGame default pipeline setting), with a 1 px transparent border to prevent bleeding when scaled.
+  4. Ship/alien/cargo: upscaled + colour remap. Glow overlays (engine glow, alien dome lights, cargo windows) are runtime additive draws or later nice-to-have work, not baked in.
+  5. PNGs are saved with straight alpha; MGCB's Texture processor does the premultiplication (Lead Developer's pipeline setting).
+  6. Reproducibility: `tools/art/requirements.txt` pins Pillow; output is deterministic (fixed seed) and verified identical across runs.
 - `tools/art/make_fx.py`: procedural `fx_*` sprites (radial gradients, ring, sparks, debris, smoke).
 - `tools/art/preview.py`: builds contact sheets (classic vs modern, on dark and on starfield backgrounds) so Lead Dev / user can review the whole set at a glance without running the game. Output goes to `docs/art-preview/`.
 - Content pipeline: MonoGame **MGCB** (`Content.mgcb`) imports PNGs (Texture processor, premultiplied alpha on, no mipmaps), fonts as `SpriteFont`, and the optional bloom `.fx`.
@@ -277,9 +299,11 @@ docs/art-preview/    # generated contact sheets
 
 | # | Question | Who | My default |
 |---|---|---|---|
-| 1 | Effective original playfield height (570 vs ~480)? Section 2.3 | Lead Dev (measure) | `cyClient = 570`, retune speeds |
-| 2 | Hitbox insets (comet tail, ellipse corners)? Section 2.2 | Lead Dev / user after playtest | Original rectangles; build the `HitInset` field, keep it at zero |
-| 3 | Do the ship-hit sequence and invulnerability change gameplay (the original froze the game)? | Lead Dev / user | Non-blocking 1.2 s respawn + 1.5 s invulnerability |
-| 4 | Font choice and OFL licensing (Orbitron + Share Tech Mono) | User | Proceed with OFL fonts, bundle licenses |
-| 5 | Name length limit in the original name dialog | Lead Dev | 12 chars |
-| 6 | Mouse support in the menus | User | Keyboard only |
+| # | Question | Status |
+|---|---|---|
+| 1 | Original playfield height | **Resolved.** Measured 774×511; world 790×510 drawn at screen y + 60 (section 2.3) |
+| 2 | Hitbox insets (comet tail, ellipse corners) | **Accepted.** Build `HitInset` / hit-height field, keep at 0 except halves (hit height 40, which is original behaviour) |
+| 3 | Non-blocking ship-hit sequence | **Accepted** by the team manager. Invulnerability length is tunable because the life loss also clears all rocks |
+| 4 | Fonts | **Accepted.** Orbitron + Share Tech Mono (OFL), licenses bundled in `Content/Fonts/` |
+| 5 | Name length | **Accepted:** 12 chars as a modern choice. The original allowed up to 50 (`Guardian.cpp:490`); Developer #1's gameplay reference may revisit |
+| 6 | Mouse support in menus | **Accepted:** keyboard only |
