@@ -62,7 +62,7 @@ HUD reaction ids (positions and styling are in `ui-spec.md`): `floating_score` (
 
 ### 2.3 Sound
 
-`kind`: `effect` (SoundEffect, in memory) or `music` (Song, streamed). `maxVoices`: concurrent instances; extra plays are dropped. `loop`, `duckOnPause` (volume multiplier while paused), `startOn`/`stopOn` (events or screens) apply to music.
+`kind`: `effect` (SoundEffect, in memory) or `music` (Song, streamed). `maxVoices`: concurrent instances; extra plays are dropped. `skipIfSameTick`: don't play if one of the listed events was raised in the same simulation update. `loop`, `duckOnPause` (volume multiplier while paused), `startOn`/`stopOn` (events or screens) apply to music.
 
 ## 3. Event table
 
@@ -75,10 +75,10 @@ HUD reaction ids (positions and styling are in `ui-spec.md`): `floating_score` (
 | `EnemyLeftField` | nothing (silent removal) | **none** | – | nothing |
 | `ShipHit` | `ship_blast`, `ship_ring`, `ship_sparks`, `ship_smoke`, `wipe_ring` + per-enemy `wipe_sparks/smoke` chain; 60 ms white ship flash; shake 6 px / 250 ms | `sfx_hit` | `life_lost`, `pips_reset` when `ByMisses` | `explosion_ship` frames (50/50/50/80 ms), `sfx_hit`; the enemy wipe is instant and silent, as in the original; no shake, no flash |
 | `ShipRespawned` | `invulnerable_blink` 1.5 s, 8 Hz, alpha 0.4–1.0 | **none** | – | no blink (the original had no invulnerability) |
-| `LevelReached` | – | **none** | `level_banner`, `level_bar_reset` | bar reset only, no banner |
-| `ExtraLife` | – | **none** | `life_gain`, "+1 LIFE" second banner line | nothing (lives icon just updates) |
+| `LevelReached` | – | `sfx_level_up` (skipped if `ExtraLife` fires the same tick) | `level_banner`, `level_bar_reset` | silent; bar reset only, no banner |
+| `ExtraLife` | – | `sfx_extra_life` | `life_gain`, "+1 LIFE" second banner line | silent (lives icon just updates) |
 | `RockSpeedUp` | – | **none** | – | nothing |
-| `GameOver` | – | **none**; music stops | `screen_transition` to the Game Over screen after 1000 ms (lets the ship explosion play) | same |
+| `GameOver` | – | `sfx_game_over`; music stops | `screen_transition` to the Game Over screen after 1000 ms (lets the ship explosion play) | silent; music stops; same transition |
 
 Classic mode (the sprite toggle): original 3-frame enemy and 4-frame ship explosions drawn at the enemy/ship centre (the original offsets vary by enemy type and are not reproduced), no particles, no shake, no flash, no floating text or banners, single shared sound voice like the original `PlaySound` (a new sound cuts the previous one), volumes at 1.0. The HUD layout stays the new one. Frame times are the original `Sleep` values (`Rocks.cpp:220-223`, `Player.cpp:138-144`; last-frame hold approximated), but non-blocking.
 
@@ -86,12 +86,15 @@ Particle budget (checked by the validator): worst single event is `ShipHit` with
 
 ## 4. Audio files
 
-Copied byte-for-byte from the repo root into `dotnet/Guardian.Game/Content/Audio/` with clean names. No sound was created or downloaded.
+The three originals were copied byte-for-byte from the repo root into `dotnet/Guardian.Game/Content/Audio/` with clean names. The three `new` sounds are synthesised by `python tools/audio/make_sounds.py` (stdlib only, deterministic: square/pulse waves with decay envelopes, plus noise for the game-over rumble) in the same format family as the originals. Nothing was downloaded. **I could not listen to them**: the format, length and determinism are verified, but the project owner should audition them and tell me what to change (pitch, tempo and volume are all constants in the script and `volume` in `effects.json`).
 
 | New file | Original | Format | Length | Size | Used for |
 |---|---|---|---|---|---|
 | `sfx_shot.wav` | `Shot.wav` | PCM 8-bit, mono, 11025 Hz | 0.35 s | 3.9 KB | `ShotFired` |
 | `sfx_hit.wav` | `Hit.WAV` | PCM 8-bit, mono, 11025 Hz | 0.61 s | 6.8 KB | `EnemyDestroyed`, `EnemyMissed`, `ShipHit` (as in the original: `Rocks.cpp:213`, `Player.cpp:123`) |
+| `sfx_level_up.wav` | **new** (synthesised) | PCM 8-bit, mono, 11025 Hz | 0.55 s | 6.2 KB | `LevelReached` (modern mode): rising C-E-G-C arpeggio, pulse wave |
+| `sfx_extra_life.wav` | **new** | PCM 8-bit, mono, 11025 Hz | 0.56 s | 6.2 KB | `ExtraLife`: fast bright six-note run on a narrow pulse |
+| `sfx_game_over.wav` | **new** | PCM 8-bit, mono, 11025 Hz | 1.03 s | 11.4 KB | `GameOver`: slow descending G-E-C then a low drone with noise rumble |
 | `music_guardian.wav` | `Guardian Music.wav` | PCM 16-bit, stereo, 44100 Hz | 143.6 s | 25.3 MB | looping background music, starts on new game, stops on `GameOver`, ducked to 30% while paused |
 
 Notes for the implementer:
@@ -101,7 +104,7 @@ Notes for the implementer:
 
 ### Events with no sound (flagged)
 
-`RockSplit`, `EnemyLeftField`, `ShipRespawned`, `LevelReached`, `ExtraLife`, `RockSpeedUp`, `GameOver` have no sound because the original had none and we may not invent any. `LevelReached`, `ExtraLife` and `GameOver` are the ones where a sound would help the player; they are visual-only until the project owner supplies or approves audio. `RockSplit` is covered by the destroy sound.
+`RockSplit` (covered by the destroy sound), `EnemyLeftField`, `ShipRespawned` and `RockSpeedUp` have no sound. `LevelReached`, `ExtraLife` and `GameOver` now use the new sounds in **modern mode only**: classic mode stays silent for them, as the original was. If `LevelReached` and `ExtraLife` arrive in the same tick (level 4, 8, 12), only `sfx_extra_life` plays (`skipIfSameTick`).
 
 ## 5. Open points
 
