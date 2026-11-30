@@ -12,13 +12,12 @@ The canvas is 790×570. The world is 790×510, drawn 60 px down (HUD band above)
 
 ## Order within one update, when several timers fire
 
-Timers fire in this order, each as many times as due:
+Ship respawn and invulnerability countdowns run first (step 0), so a hit raised later in the update is not counted down by that update's own `dt`. Then, each timer fires as many times as due:
 1. Ship step (left/right from `input`; stops at the clamp limits).
 2. Fire: if `Fire` is held and the cooldown/repeat allow, spawn a shot (`ShotFired`). Multiple shots are allowed.
 3. Shot move (20 px, remove at the top), then shot hit-test. Original mode keeps "one scoring shot per tick".
 4. Rock move, then missed/off-side removal (each miss is counted and penalised), then ship collision, then ONE life check per rock-move tick: if the ship was hit or 3+ misses accumulated, exactly one life is lost and the miss counter resets to 0 (`PlayerProgress.ResolveTick`, `Guardian.cpp:593-598`). Two misses plus a ship hit in one tick cost one life.
 5. Spawn (roll, then x).
-6. Ship respawn and invulnerability countdowns (use real `dt`).
 `AddScore` level-ups are applied immediately and raise `LevelReached`/`ExtraLife`/`RockSpeedUp`; the spawn and rock-move periods change for the next firing. The original's "re-arm resets the timer phase" is dropped.
 
 ## Preserved from the original
@@ -31,3 +30,12 @@ Enemy table and roll rules; point values; miss penalty 2x; 3 misses = a life (co
 - **Game over stops the simulation** (`GameOver` event) until `NewGame()`; the original restarted at once. Accuracy resets with `NewGame`.
 - **Hit-testing mode** (`GameOptions.Collision`, one flag): `Original` uses `OriginalCollision` (coarse, one-sided shot test, one hit per tick). `PreciseAabb` (default) uses rectangle overlap of the real hitboxes, sprite size minus `EnemyDefinition.Inset` (zero for now), allows several hits per tick, and still uses the 40 px split-half height.
 - High scores: JSON, created if missing, safe on short or corrupt files, one-time `scores.xml` import.
+
+## Edge behaviour (pinned by tests)
+- **Big rock hit:** raises both `EnemyDestroyed` (15 points) and `RockSplit` from the same hit.
+- **Two shots in flight:** with the original timings this cannot happen. A shot lives about 281 ms (18 ticks of 15.625 ms); the next shot comes 320 ms or more after the last (cooldown 312.5 ms, repeat 406.25 ms). `FireCadenceTests` documents it. "Several shots scoring in one tick" (Precise) and "one scoring shot per tick" (Original) therefore only matter if the timings change.
+- **Zero-length updates:** `Update(TimeSpan.Zero, …)` returns at once, without reading `input`. A key press delivered with dt = 0 is lost. Callers must pass a real dt.
+- **Respawn delay:** the 1.2 s starts at the hit update's end (see step 0 above). Invulnerability (1.5 s) starts when the ship respawns.
+- **Ship position on respawn:** a hit resets `Ship.Move` to 0, the original's re-centre (`Guardian.cpp:597`).
+- **Timer phase after a level-up:** the level-up does not reset the spawn or rock accumulators. The new period applies from the time already accumulated, not from the level-up.
+- **Test hooks:** `GameSimulation.AddEnemyForTest` and `AddScoreForTest` are `internal`, visible to `Guardian.Core.Tests` through `InternalsVisibleTo`. They add an enemy at a position with no roll, and score through the simulation so level-up events fire.

@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Lets the tests use the internal test hooks on GameSimulation (AddEnemyForTest, AddScoreForTest). -->
+    <InternalsVisibleTo Include="Guardian.Core.Tests" />
+  </ItemGroup>
+
 </Project>
