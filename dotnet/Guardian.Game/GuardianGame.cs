@@ -9,7 +9,6 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
 {
     private readonly GraphicsDeviceManager _graphics;
     private SpriteBatch _spriteBatch = null!;
-    private RenderTarget2D _target = null!;
 
     public GuardianGame()
     {
@@ -30,8 +29,6 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
-        // All drawing happens at the original logical resolution, then is scaled to the window.
-        _target = new RenderTarget2D(GraphicsDevice, GameConfig.ScreenWidth, GameConfig.ScreenHeight);
     }
 
     protected override void Update(GameTime gameTime)
@@ -45,28 +42,26 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
 
     protected override void Draw(GameTime gameTime)
     {
-        // 1. Render the scene at logical resolution.
-        GraphicsDevice.SetRenderTarget(_target);
-        GraphicsDevice.Clear(Color.Black);
-        // (scene drawing goes here)
+        GraphicsDevice.Clear(Color.Black);   // also paints the letterbox bars
 
-        // 2. Scale to the window, letterboxed to preserve aspect ratio.
-        GraphicsDevice.SetRenderTarget(null);
-        GraphicsDevice.Clear(Color.Black);
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-        _spriteBatch.Draw(_target, LetterboxDestination(), Color.White);
+        // Draw straight to the backbuffer through a logical->window transform (no low-res render target),
+        // so 2x textures stay sharp. The 790x570 canvas is letterboxed; world y 0 sits at canvas y
+        // GameConfig.PlayfieldTopOffset (HUD band above it).
+        // Window-resolution text (HUD) should be drawn in a second Begin() without this transform.
+        _spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: LogicalToWindow());
+        // (scene drawing goes here)
         _spriteBatch.End();
 
         base.Draw(gameTime);
     }
 
-    private Rectangle LetterboxDestination()
+    private Matrix LogicalToWindow()
     {
         int w = GraphicsDevice.PresentationParameters.BackBufferWidth;
         int h = GraphicsDevice.PresentationParameters.BackBufferHeight;
         float scale = Math.Min(w / (float)GameConfig.ScreenWidth, h / (float)GameConfig.ScreenHeight);
-        int dw = (int)(GameConfig.ScreenWidth * scale);
-        int dh = (int)(GameConfig.ScreenHeight * scale);
-        return new Rectangle((w - dw) / 2, (h - dh) / 2, dw, dh);
+        float offsetX = (w - GameConfig.ScreenWidth * scale) / 2f;
+        float offsetY = (h - GameConfig.ScreenHeight * scale) / 2f;
+        return Matrix.CreateScale(scale, scale, 1f) * Matrix.CreateTranslation(offsetX, offsetY, 0f);
     }
 }

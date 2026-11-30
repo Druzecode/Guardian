@@ -3,11 +3,15 @@ namespace Guardian.Core;
 /// <summary>
 /// Static data for one enemy type. Values from the Rock constructor, Rock.cpp:13-61.
 /// </summary>
+/// <param name="Width">Sprite and hit width.</param>
+/// <param name="Height">Sprite (draw) height.</param>
+/// <param name="HitHeight">Height used for logic (y2 = y1 + HitHeight). Equals Height except for split halves (Rock.cpp:78).</param>
 /// <param name="SpeedBonusPx">Extra px per move tick on top of the level speed (the original's <c>rspeed</c>).</param>
 public sealed record EnemyDefinition(
     EnemyType Type,
     int Width,
     int Height,
+    int HitHeight,
     int Points,
     int UnlockLevel,
     int SpeedBonusPx,
@@ -21,19 +25,26 @@ public static class EnemyCatalog
 {
     // Rock.cpp:46-55
     public static readonly EnemyDefinition SmallRock =
-        new(EnemyType.SmallRock, 50, 45, 10, 1, 0, EnemyBehavior.None);
+        new(EnemyType.SmallRock, 50, 45, 45, 10, 1, 0, EnemyBehavior.None);
 
-    // Rock.cpp:36-45; splits per Rocks::SplitRock
+    // Rock.cpp:36-45; splits per Rocks::SplitRock (Rocks.cpp:171-209)
     public static readonly EnemyDefinition BigRock =
-        new(EnemyType.BigRock, 95, 45, 15, 1, 0, EnemyBehavior.SplitsWhenHit);
+        new(EnemyType.BigRock, 95, 45, 45, 15, 1, 0, EnemyBehavior.SplitsWhenHit);
 
     // Rock.cpp:26-35 (width 40, height 90)
     public static readonly EnemyDefinition Comet =
-        new(EnemyType.Comet, 40, 90, 30, 2, 1, EnemyBehavior.None);
+        new(EnemyType.Comet, 40, 90, 90, 30, 2, 1, EnemyBehavior.None);
 
     // Rock.cpp:16-25; starts at x=0,y=10 and moves right
     public static readonly EnemyDefinition Alien =
-        new(EnemyType.Alien, 98, 45, 25, 4, 1, EnemyBehavior.MovesHorizontally);
+        new(EnemyType.Alien, 98, 45, 45, 25, 4, 1, EnemyBehavior.MovesHorizontally);
+
+    /// <summary>
+    /// A half produced by splitting a big rock (Rock.cpp:63-81): the small-rock sprite, 10 points, but logic height 40 (Rock.cpp:78).
+    /// Not an <see cref="EnemyType"/>: it is never rolled by <see cref="Pick"/>. Uses <see cref="EnemyType.SmallRock"/> for art.
+    /// </summary>
+    public static readonly EnemyDefinition SplitHalf =
+        new(EnemyType.SmallRock, 50, 45, GameConfig.SplitHalfHitHeight, 10, 1, 0, EnemyBehavior.None);
 
     public static IReadOnlyList<EnemyDefinition> All { get; } = [SmallRock, BigRock, Comet, Alien];
 
@@ -47,8 +58,9 @@ public static class EnemyCatalog
     };
 
     /// <summary>
-    /// Picks the enemy for a 1..100 roll, replicating Rock.cpp:15-55: alien if level >= 4 and roll % 25 == 0,
+    /// Picks the enemy for a roll, replicating Rock.cpp:15-55: alien if level >= 4 and roll % 25 == 0,
     /// else comet if level >= 2 and roll % 17 == 0, else big rock if roll is even, else small rock.
+    /// Domain: the original randnum(1,100) can actually return 101 (RANDOM.CPP:16-19, ~1/32768); 101 is a small rock.
     /// </summary>
     public static EnemyDefinition Pick(int level, int roll)
     {
