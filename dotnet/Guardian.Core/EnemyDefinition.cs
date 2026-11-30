@@ -15,8 +15,13 @@ public sealed record EnemyDefinition(
     int Points,
     int UnlockLevel,
     int SpeedBonusPx,
-    EnemyBehavior Behavior)
+    EnemyBehavior Behavior,
+    HitInset Inset = default)
 {
+    /// <summary>Precise-mode hitbox size: sprite size minus <see cref="Inset"/>. Default inset is zero (full rectangle); tune after playtesting.</summary>
+    public int PreciseWidth => Width - Inset.Left - Inset.Right;
+    public int PreciseHeight => HitHeight - Inset.Top - Inset.Bottom;
+
     public bool SplitsWhenHit => (Behavior & EnemyBehavior.SplitsWhenHit) != 0;
     public bool MovesHorizontally => (Behavior & EnemyBehavior.MovesHorizontally) != 0;
 }
