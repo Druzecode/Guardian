@@ -8,8 +8,15 @@ Guardian is a 2001 student project (CST 238 final project): a Win32 game where t
 
 ## Building and running
 
-- The only build definition is the VC6 project, `Guardian.dsp`. Open `Guardian.dsw` in VC6, or upgrade it with a modern Visual Studio. No Visual Studio install was found on this machine, so nothing has been built here.
-- The source was ported for modern MSVC, but **this has not been compiled** (no compiler on this machine). Changes made: `HighScores.cpp` uses `<fstream>` / `using namespace std`; the dialog procs are `INT_PTR CALLBACK (HWND, UINT, WPARAM, LPARAM)`; `TimerProc` takes `UINT_PTR`; MCI calls cast to `DWORD_PTR`; the `Globals.h` include guard is fixed; the Release config in `Guardian.dsp` now links `htmlhelp.lib comctl32.lib winmm.lib`. Expect further errors (e.g. `%hs` `wsprintf`, `TCHAR`/MBCS, `for`-scope rules) on first real build.
+- The only checked-in build definition is the VC6 project, `Guardian.dsp` (open `Guardian.dsw` in VC6, or let a modern Visual Studio upgrade it). Modern MSBuild can't open it directly, and no `.vcxproj` exists yet.
+- **Verified build (2026-11-30, VS 18 Community, MSVC 14.52, Windows SDK 10.0.26100):** compiles, links and runs as a 32-bit exe with the command below. It needs the "Desktop development with C++" workload and a Windows SDK (which supplies `htmlhelp.lib`). Run from a `vcvars32.bat` environment, in the repo root:
+  ```
+  mkdir out
+  rc /nologo /d _MBCS /fo out\Script1.res Script1.rc
+  cl /nologo /W3 /EHsc /Od /Zi /D WIN32 /D _WINDOWS /D _MBCS /Fo"out\\" /Fd"out\\" /Fe"out\Guardian.exe" Guardian.cpp HighScores.cpp Player.cpp RANDOM.CPP Rock.cpp Rocks.cpp Shot.cpp Shots.cpp out\Script1.res /link /subsystem:windows /machine:X86 htmlhelp.lib comctl32.lib winmm.lib user32.lib gdi32.lib kernel32.lib comdlg32.lib advapi32.lib shell32.lib
+  ```
+  Build output into a scratch folder (`out\` here), not the repo. It only produces `strcpy`/`strtok` (C4996) and one `time_t` (C4244) warning. The user launched it and it looked right; gameplay, music and help were not otherwise tested.
+- Source changes made for modern MSVC: `HighScores.cpp` uses `<fstream>` / `using namespace std`; the dialog procs are `INT_PTR CALLBACK (HWND, UINT, WPARAM, LPARAM)`; `TimerProc` takes `UINT_PTR`; MCI calls cast to `DWORD_PTR`; the `Globals.h` include guard is fixed; `Script1.rc` includes `winres.h` instead of the MFC-only `afxres.h`; the Release config in `Guardian.dsp` links `htmlhelp.lib comctl32.lib winmm.lib`.
 - `ios::nocreate` has no standard equivalent, so `HighScores::SaveScore` first probes for `scores.xml` and returns without writing if it is missing, preserving the old behavior.
 - Link dependencies are `htmlhelp.lib comctl32.lib winmm.lib`, plus the usual Win32 libs. `htmlhelp.h` is vendored in the repo, but `htmlhelp.lib` is not (it ships with the HTML Help Workshop / Windows SDK).
 - `Game/` holds a prebuilt `Guardian.exe` with `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. Every runtime file is opened by relative path from the **current working directory**: `Guardian Music.wav` (MCI looped music), `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. `Game/` does **not** contain `Guardian Music.wav`; it exists only in the repo root, so copy it into `Game/` for music to play (or run from the root, which has copies of all of them). Bitmaps are compiled into the exe through `Script1.rc`.

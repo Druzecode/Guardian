@@ -8,8 +8,8 @@ Written at the end of a session so work can resume cold. Companion doc: `design-
 |---|---|
 | CLAUDE.md created | Done, pushed |
 | Compile-compat fixes to the C++ source | Done, pushed in `23411a5` on `master`. **Never compiled.** |
-| Confirm the C++ build and run | **Blocked.** The user was installing Visual Studio / Build Tools; no compiler was present on the machine when last checked. |
-| Tag the original version | Not started (waits on a verified build) |
+| Confirm the C++ build and run | **Done 2026-11-30.** Built x86 with `cl`/`rc` (VS 18 Community, MSVC 14.52). The user ran it and it looked good. Command is in CLAUDE.md. |
+| Tag the original version | Ready: build verified. Awaiting the user's OK on the tag name and push. |
 | .NET port | Not started; design decisions still open |
 
 ### Uncommitted changes in the working tree (not mine, from the Designer agent)
