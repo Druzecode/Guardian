@@ -43,44 +43,400 @@ public sealed record GameOptions
 /// Timing: the original runs independent Win32 timers. The simulation keeps one accumulator per timer
 /// (ship step, shot move, rock move, spawn, fire repeat, fire cooldown), each firing every
 /// <see cref="GameConfig.EffectiveTimerMs"/> of its requested period, so it is deterministic for any caller dt.
+/// A timer that is (re)started by an input edge (ship direction change, fire press) begins counting on the
+/// NEXT update, so a key pressed in update N first acts after the full period has elapsed over updates N+1...
 /// See docs/port-design.md for the per-tick order.
 /// </para>
 /// </summary>
 public sealed class GameSimulation
 {
-    /// <summary>Creates a new game (equivalent of NewGame: level 1, 3 lives, one rock spawned immediately).</summary>
-    public GameSimulation(GameOptions options, IRandomSource random) => throw new NotImplementedException();
+    private const double Ms = 1000.0;
 
-    public GameOptions Options => throw new NotImplementedException();
+    private readonly IRandomSource _random;
+    private readonly List<Enemy> _enemies = [];
+    private readonly List<Shot> _shots = [];
+    private readonly List<GameEvent> _events = [];
+
+    private Ship _ship = new();
+    private PlayerProgress _progress = new();
+    private int _nextId;
+    private int _shotsFired, _hits;
+    private bool _paused, _gameOver;
+
+    // Timer accumulators (ms).
+    private double _shipAcc, _shotAcc, _rockAcc, _spawnAcc, _cooldownAcc, _repeatAcc;
+    private int _shipDir;
+    private bool _prevFire, _waiting, _repeating;
+
+    /// <summary>Creates a new game (equivalent of NewGame: level 1, 3 lives, one rock spawned immediately).</summary>
+    public GameSimulation(GameOptions options, IRandomSource random)
+    {
+        Options = options;
+        _random = random;
+        NewGame();
+    }
+
+    public GameOptions Options { get; }
 
     // --- State (read-only views for the renderer) -----------------------------
-    public Ship Ship => throw new NotImplementedException();
-    public IReadOnlyList<Enemy> Enemies => throw new NotImplementedException();
-    public IReadOnlyList<Shot> Shots => throw new NotImplementedException();
+    public Ship Ship => _ship;
+    public IReadOnlyList<Enemy> Enemies => _enemies;
+    public IReadOnlyList<Shot> Shots => _shots;
 
     /// <summary>Score, level, lives and miss counter.</summary>
-    public PlayerProgress Progress => throw new NotImplementedException();
+    public PlayerProgress Progress => _progress;
 
-    public int ShotsFired => throw new NotImplementedException();
-    public int Hits => throw new NotImplementedException();
+    public int ShotsFired => _shotsFired;
+    public int Hits => _hits;
 
     /// <summary>Integer percent, hits*100/shots, or 0 before the first shot (Guardian.cpp:245). Unlike the original it is always current and reset by <see cref="NewGame"/>.</summary>
-    public int Accuracy => throw new NotImplementedException();
+    public int Accuracy => _shotsFired > 0 ? _hits * 100 / _shotsFired : 0;
 
-    public bool IsPaused => throw new NotImplementedException();
-    public bool IsGameOver => throw new NotImplementedException();
+    public bool IsPaused => _paused;
+    public bool IsGameOver => _gameOver;
 
     // --- Control --------------------------------------------------------------
 
     /// <summary>Toggles pause. While paused, <see cref="Update"/> advances nothing (shots, ship, timers and invulnerability all freeze) and returns no events.</summary>
-    public void TogglePause() => throw new NotImplementedException();
+    public void TogglePause() => _paused = !_paused;
 
     /// <summary>Resets everything for a new game (score 0, level 1, lives 3, accuracy counters 0, field empty plus one spawned rock). Keeps pause state false.</summary>
-    public void NewGame() => throw new NotImplementedException();
+    public void NewGame()
+    {
+        _enemies.Clear();
+        _shots.Clear();
+        _events.Clear();
+        _ship = new Ship();
+        _progress = new PlayerProgress();
+        _shotsFired = _hits = 0;
+        _paused = _gameOver = false;
+        _shipAcc = _shotAcc = _rockAcc = _spawnAcc = _cooldownAcc = _repeatAcc = 0;
+        _shipDir = 0;
+        _prevFire = _waiting = _repeating = false;
+        SpawnEnemy();   // WM_CREATE / NewGame create one rock at once (Guardian.cpp:203, :702)
+    }
 
     /// <summary>
     /// Advances the game by <paramref name="dt"/>, firing each internal timer as many times as its effective period fits,
     /// and returns the events raised (empty when paused or game over). The returned list is reused/replaced on the next call.
     /// </summary>
-    public IReadOnlyList<GameEvent> Update(TimeSpan dt, InputState input) => throw new NotImplementedException();
+    public IReadOnlyList<GameEvent> Update(TimeSpan dt, InputState input)
+    {
+        _events.Clear();
+        if (_paused || _gameOver || dt <= TimeSpan.Zero) return _events;
+        double ms = dt.TotalMilliseconds;
+
+        StepShip(ms, input);
+        Fire(ms, input);
+        MoveShots(ms);
+        if (!MoveRocks(ms)) return _events;     // game over
+        Spawn(ms);
+        TickShipTimers(dt.TotalSeconds);
+        return _events;
+    }
+
+    // ===== 1. Ship step =========================================================
+
+    private void StepShip(double ms, InputState input)
+    {
+        int dir = input.Left == input.Right ? 0 : input.Left ? -1 : 1;
+        if (dir != _shipDir)
+        {
+            _shipDir = dir;
+            _shipAcc = 0;
+            return;                              // timer starts counting next update
+        }
+        if (dir == 0 || !_ship.IsAlive) return;
+
+        _shipAcc += ms;
+        double period = GameConfig.ShipTickMs;
+        while (_shipAcc >= period)
+        {
+            _shipAcc -= period;
+            if (dir < 0 && GameConfig.CanShipMoveLeft(_ship.Move)) _ship.Move -= GameConfig.ShipStepPx;
+            else if (dir > 0 && GameConfig.CanShipMoveRight(_ship.Move)) _ship.Move += GameConfig.ShipStepPx;
+        }
+    }
+
+    // ===== 2. Fire ==============================================================
+
+    private void Fire(double ms, InputState input)
+    {
+        bool pressed = input.Fire && !_prevFire;
+        _prevFire = input.Fire;
+        if (!input.Fire) _repeating = false;
+
+        if (pressed)
+        {
+            // Keydown: ignored during the cooldown flag (Guardian.cpp:310).
+            if (!_waiting && _ship.IsAlive)
+            {
+                FireShot();
+                _waiting = true;
+                _cooldownAcc = 0;
+                _repeating = true;
+                _repeatAcc = 0;
+            }
+            return;                              // timers start counting next update
+        }
+
+        if (_waiting)
+        {
+            _cooldownAcc += ms;
+            if (_cooldownAcc >= GameConfig.ShotCooldownTickMs) _waiting = false;   // WAIT_FIRE one-shot
+        }
+
+        if (_repeating && input.Fire)
+        {
+            _repeatAcc += ms;
+            double period = GameConfig.ShotRepeatTickMs;
+            while (_repeatAcc >= period)
+            {
+                _repeatAcc -= period;
+                if (_ship.IsAlive) FireShot();
+            }
+        }
+    }
+
+    private void FireShot()
+    {
+        var shot = new Shot { Id = _nextId++, X = GameConfig.ShotX(_ship.Move), Y = GameConfig.ShotStartY };
+        _shots.Add(shot);
+        _shotsFired++;
+        _events.Add(new ShotFired(shot.Id, shot.X, shot.Y));
+    }
+
+    // ===== 3. Shot move + hit test ============================================
+
+    private void MoveShots(double ms)
+    {
+        _shotAcc += ms;
+        double period = GameConfig.ShotTickMs;
+        while (_shotAcc >= period)
+        {
+            _shotAcc -= period;
+            for (int i = 0; i < _shots.Count; i++)
+            {
+                var s = _shots[i];
+                if (s.Y > 0) s.Y -= GameConfig.ShotPxPerTick;     // Shot.cpp:34-38
+                else { _shots.RemoveAt(i); i--; }
+            }
+            ShotHitTest();
+        }
+    }
+
+    private void ShotHitTest()
+    {
+        bool original = Options.Collision == CollisionMode.Original;
+        for (int i = 0; i < _shots.Count; i++)
+        {
+            var shot = _shots[i];
+            int e = FindEnemyHitBy(shot, original);
+            if (e < 0) continue;
+
+            _shots.RemoveAt(i);
+            i--;
+            _hits++;
+            DestroyEnemy(e);
+            if (original) return;                                  // one scoring shot per tick (Shots.cpp:111)
+        }
+    }
+
+    private int FindEnemyHitBy(Shot shot, bool original)
+    {
+        for (int e = 0; e < _enemies.Count; e++)
+        {
+            var en = _enemies[e];
+            bool hit = original
+                ? OriginalCollision.ShotHitsRock(shot.X, shot.Y, en.X, en.Y, en.Width, en.HitHeight)
+                : Overlap(shot.X, shot.Y, GameConfig.ShotWidth, GameConfig.ShotHeight, PreciseRect(en));
+            if (hit) return e;
+        }
+        return -1;
+    }
+
+    private void DestroyEnemy(int index)
+    {
+        var en = _enemies[index];
+        int points = en.Definition.Points;
+        _events.Add(new EnemyDestroyed(en.Id, en.Definition.Type, en.X, en.Y, points));
+
+        if (en.Definition.SplitsWhenHit)
+        {
+            var left = new Enemy { Id = _nextId++, Definition = EnemyCatalog.SplitHalf, Split = SplitSide.Left, X = en.X - GameConfig.SplitHalfOffsetX, Y = en.Y };
+            var right = new Enemy { Id = _nextId++, Definition = EnemyCatalog.SplitHalf, Split = SplitSide.Right, X = en.X + GameConfig.SplitHalfOffsetX, Y = en.Y };
+            _enemies.RemoveAt(index);
+            _enemies.Insert(index, left);
+            _enemies.Insert(index + 1, right);
+            _events.Add(new RockSplit(en.Id, en.X, en.Y, left.Id, right.Id));
+        }
+        else
+        {
+            _enemies.RemoveAt(index);
+        }
+        Score(_progress.AddScore(points));
+    }
+
+    // ===== 4. Rock move, misses, ship collision, life check ===================
+
+    /// <returns>False if the game ended.</returns>
+    private bool MoveRocks(double ms)
+    {
+        _rockAcc += ms;
+        while (true)
+        {
+            double period = GameConfig.MoveTickMsAtLevel(_progress.Level);
+            if (_rockAcc < period) return true;
+            _rockAcc -= period;
+            if (!RockTick()) return false;
+        }
+    }
+
+    private bool RockTick()
+    {
+        int step = GameConfig.MovePxAtLevel(_progress.Level);
+        bool vulnerable = _ship.IsAlive && !_ship.IsInvulnerable;
+
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            var en = _enemies[i];
+
+            if (OriginalCollision.IsMissed(en.Y, en.HitHeight))          // Rock.cpp:93
+            {
+                int penalty = 0;
+                if (vulnerable)
+                {
+                    penalty = en.Definition.Points * GameConfig.MissPenaltyMultiplier;
+                    Score(_progress.RegisterMiss(en.Definition.Points));
+                }
+                _events.Add(new EnemyMissed(en.Id, en.Definition.Type, en.X, en.Y, penalty));
+                _enemies.RemoveAt(i--);
+                continue;
+            }
+
+            int move = step + en.Definition.SpeedBonusPx;
+            if (en.Definition.MovesHorizontally) en.X += move;            // aliens: left to right only
+            else
+            {
+                en.Y += move;
+                if (en.Split == SplitSide.Left) en.X -= move;             // Rock.cpp:121-142
+                else if (en.Split == SplitSide.Right) en.X += move;
+            }
+
+            if (en.X > GameConfig.PlayfieldWidth || en.X + en.Width < 0)
+            {
+                _events.Add(new EnemyLeftField(en.Id));
+                _enemies.RemoveAt(i--);
+            }
+        }
+
+        bool shipHit = false;
+        if (vulnerable)
+        {
+            int hit = FindEnemyHittingShip();
+            if (hit >= 0)
+            {
+                _enemies.RemoveAt(hit);
+                shipHit = true;
+            }
+        }
+
+        bool byMisses = !shipHit;
+        if (!vulnerable || !_progress.ResolveTick(shipHit)) return true;   // one life check per tick (Guardian.cpp:593)
+
+        _enemies.Clear();                                                   // Guardian.cpp:599
+        _ship.IsAlive = false;
+        _ship.Move = 0;
+        _ship.RespawnRemaining = Options.RespawnDelaySeconds;
+        _events.Add(new ShipHit(byMisses, _progress.Lives));
+        if (_progress.IsGameOver)
+        {
+            _gameOver = true;
+            _events.Add(new GameOver(_progress.Score, _progress.Level, Accuracy));
+            return false;
+        }
+        return true;
+    }
+
+    private int FindEnemyHittingShip()
+    {
+        bool original = Options.Collision == CollisionMode.Original;
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            var en = _enemies[i];
+            bool hit = original
+                ? OriginalCollision.RockHitsShip(en.X, en.Y, en.Width, en.HitHeight, _ship.Left)
+                : Overlap(_ship.Left, _ship.Top, GameConfig.ShipWidth, GameConfig.ShipHeight, PreciseRect(en));
+            if (hit) return i;
+        }
+        return -1;
+    }
+
+    // ===== 5. Spawn ===========================================================
+
+    private void Spawn(double ms)
+    {
+        _spawnAcc += ms;
+        while (true)
+        {
+            double period = GameConfig.SpawnIntervalMs(_progress.Level);
+            if (_spawnAcc < period) return;
+            _spawnAcc -= period;
+            SpawnEnemy();
+        }
+    }
+
+    private void SpawnEnemy()
+    {
+        int roll = _random.Next(1, 100);                       // Rock.cpp:15
+        var def = EnemyCatalog.Pick(_progress.Level, roll);
+        int x, y;
+        if (def.MovesHorizontally) { x = GameConfig.AlienSpawnX; y = GameConfig.AlienSpawnY; }
+        else
+        {
+            var (min, max) = GameConfig.SpawnXRange(def.Width);
+            x = _random.Next(min, max);
+            y = 0;
+        }
+        _enemies.Add(new Enemy { Id = _nextId++, Definition = def, X = x, Y = y });
+    }
+
+    // ===== 6. Ship respawn / invulnerability ==================================
+
+    private void TickShipTimers(double seconds)
+    {
+        if (!_ship.IsAlive)
+        {
+            _ship.RespawnRemaining -= seconds;
+            if (_ship.RespawnRemaining <= 0)
+            {
+                _ship.IsAlive = true;
+                _ship.RespawnRemaining = 0;
+                _ship.InvulnerableRemaining = Options.InvulnerabilitySeconds;
+                _events.Add(new ShipRespawned());
+            }
+        }
+        else if (_ship.InvulnerableRemaining > 0)
+        {
+            _ship.InvulnerableRemaining = Math.Max(0, _ship.InvulnerableRemaining - seconds);
+        }
+    }
+
+    // ===== helpers ============================================================
+
+    private void Score(IReadOnlyList<LevelUp> ups)
+    {
+        foreach (var up in ups)
+        {
+            _events.Add(new LevelReached(up.NewLevel));
+            if (up.ExtraLife) _events.Add(new ExtraLife(up.NewLevel, _progress.Lives));
+            if (up.RockSpeedUp) _events.Add(new RockSpeedUp(up.NewLevel));
+        }
+    }
+
+    private static (int X, int Y, int W, int H) PreciseRect(Enemy e) =>
+        (e.X + e.Definition.Inset.Left, e.Y + e.Definition.Inset.Top, e.Definition.PreciseWidth, e.Definition.PreciseHeight);
+
+    private static bool Overlap(int ax, int ay, int aw, int ah, (int X, int Y, int W, int H) b) =>
+        ax < b.X + b.W && ax + aw > b.X && ay < b.Y + b.H && ay + ah > b.Y;
 }
