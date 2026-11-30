@@ -132,19 +132,26 @@ Keys: Left/Right (or Up/Down) change the button, Enter confirms, Esc = MENU. Def
 
 ## 7. About (`08_about.png`)
 
-Panel (165,135)–(625,435), 460×300.
+Panel (165,125)–(625,455), 460×330.
 
 | Element | Position | Font / size | Colour |
 |---|---|---|---|
-| Logo "GUARDIAN" | C (395,179), letter-spacing 6 | Orbitron 34 | text + teal glow |
-| Rule | x 195–595, y=213 | – | teal 35% |
-| "ORIGINAL 2001 - CST 238 FINAL PROJECT" | C (395,243) | Mono 14 | text |
-| "MODERNIZED IN .NET / MONOGAME" | C (395,269) | Mono 14 | text |
-| Version line | C (395,295) | Mono 14 | dim. Text is filled from the assembly version |
-| "CREDITS" | C (395,337) | Mono 12 | dim |
-| Credits text | C (395,359) | Mono 14 | `#C8D6EB`. **Placeholder "[ names supplied by the project owner ]"**: not invented here |
-| Fonts line | C (395,393) | Mono 12 | dim: "ORBITRON + SHARE TECH MONO (SIL OFL 1.1)" |
-| Hint | C (395,421) | Mono 12 | dim |
+| Logo "GUARDIAN" | C (395,165), letter-spacing 6 | Orbitron 34 | text + teal glow |
+| Rule | x 195–595, y=197 | – | teal 35% |
+| Avatar | 96×96 at (195,217), circular (`Textures/ui/avatar_192_round.png`, 192 px texture = 2× logical) | – | 2 px ring, outer box (192,214)–(293,315), `#4FE8E0` at 86% |
+| "CREDITS" label | L (315,233) | Mono 12 | dim |
+| Name "Druzecode" | L (315,259) | Orbitron 20 | text |
+| Repo URL `https://github.com/Druzecode/Guardian` | L (315,289), **plain text** | Mono 12 | `#4FE8E0` |
+| Rule | x 195–595, y=331 | – | teal 20% |
+| "ORIGINAL 2001 - CST 238 FINAL PROJECT" | C (395,353) | Mono 14 | text |
+| "MODERNIZED IN .NET / MONOGAME" | C (395,377) | Mono 14 | text |
+| Version line | C (395,401) | Mono 14 | dim. Text is filled from the assembly version |
+| Fonts line | C (395,423) | Mono 12 | dim: "ORBITRON + SHARE TECH MONO (SIL OFL 1.1)" |
+| Hint | C (395,441) | Mono 12 | dim |
+
+The only personal details shown are the GitHub avatar, the username "Druzecode" and the repo URL, as the project owner decided. The URL is text only; whether Enter opens it in the default browser is the developer's decision (if it does, show a focus ring around the URL and add "ENTER  OPEN REPO" to the hint). If the avatar file is missing, draw a teal circle with the letter "D" instead.
+
+Avatar source: the public image at `https://github.com/Druzecode.png` (258×258), kept unmodified as `Textures/ui/avatar_source.png`; `python tools/art/make_avatar.py` makes `avatar_192.png` (square) and `avatar_192_round.png` (anti-aliased circular alpha).
 
 Keys: any key or Esc returns to the title.
 
