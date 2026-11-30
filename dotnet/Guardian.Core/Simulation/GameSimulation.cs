@@ -334,16 +334,13 @@ public sealed class GameSimulation
         if (vulnerable)
         {
             int hit = FindEnemyHittingShip();
-            if (hit >= 0)
-            {
-                _enemies.RemoveAt(hit);
-                shipHit = true;
-            }
+            shipHit = hit >= 0;     // the colliding enemy stays until the clear so FieldCleared lists it
         }
 
         bool byMisses = !shipHit;
         if (!vulnerable || !_progress.ResolveTick(shipHit)) return true;   // one life check per tick (Guardian.cpp:593)
 
+        _events.Add(new FieldCleared([.. _enemies.Select(e => new ClearedEnemy(e.Id, e.Definition.Type, e.X, e.Y))]));
         _enemies.Clear();                                                   // Guardian.cpp:599
         _ship.IsAlive = false;
         _ship.Move = 0;

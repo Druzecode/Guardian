@@ -44,6 +44,8 @@ public class SimulationSmokeTests
             events.AddRange(sim.Update(Tick, default));
         Assert.Equal(2, sim.Progress.Lives);
         Assert.Contains(events, e => e is ShipHit { ByMisses: true });
+        int cleared = events.FindIndex(e => e is FieldCleared);
+        Assert.True(cleared >= 0 && events[cleared + 1] is ShipHit);   // FieldCleared immediately precedes ShipHit
         Assert.DoesNotContain(sim.Enemies, e => e.Y > 400);
         Assert.False(sim.Ship.IsAlive);
     }
