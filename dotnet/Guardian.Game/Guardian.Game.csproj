@@ -23,7 +23,14 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Runtime-loaded art and fonts (Texture2D.FromStream / FontStashSharp), copied next to the exe. -->
+    <None Include="Content\Textures\classic\*.png;Content\Textures\modern\*.png;Content\Fonts\**\*.ttf;Content\Fonts\**\OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Guardian.Core\Guardian.Core.csproj" />
