@@ -40,6 +40,9 @@
   "sounds": {
     "sfx_shot":       { "file": "Audio/sfx_shot.wav",       "kind": "effect", "volume": 1.0, "maxVoices": 3 },
     "sfx_hit":        { "file": "Audio/sfx_hit.wav",        "kind": "effect", "volume": 1.0, "maxVoices": 4 },
+    "sfx_level_up":   { "file": "Audio/sfx_level_up.wav",   "kind": "effect", "volume": 0.9, "maxVoices": 1 },
+    "sfx_extra_life": { "file": "Audio/sfx_extra_life.wav", "kind": "effect", "volume": 0.9, "maxVoices": 1 },
+    "sfx_game_over":  { "file": "Audio/sfx_game_over.wav",  "kind": "effect", "volume": 1.0, "maxVoices": 1 },
     "music_guardian": { "file": "Audio/music_guardian.wav", "kind": "music",  "volume": 0.7, "loop": true, "duckOnPause": 0.3, "startOn": "NewGame", "stopOn": "GameOver" }
   },
 
@@ -97,11 +100,11 @@
       "classic": {}
     },
     "LevelReached": {
-      "modern":  { "hud": [ { "id": "level_banner", "text": "LEVEL {NewLevel}" }, { "id": "level_bar_reset" } ] },
+      "modern":  { "sound": { "id": "sfx_level_up", "skipIfSameTick": ["ExtraLife"] }, "hud": [ { "id": "level_banner", "text": "LEVEL {NewLevel}" }, { "id": "level_bar_reset" } ] },
       "classic": { "hud": [ { "id": "level_bar_reset" } ] }
     },
     "ExtraLife": {
-      "modern":  { "hud": [ { "id": "life_gain", "popMs": 200, "flashColor": "#3CFF6E" }, { "id": "level_banner_line2", "text": "+1 LIFE", "color": "#3CFF6E" } ] },
+      "modern":  { "sound": { "id": "sfx_extra_life" }, "hud": [ { "id": "life_gain", "popMs": 200, "flashColor": "#3CFF6E" }, { "id": "level_banner_line2", "text": "+1 LIFE", "color": "#3CFF6E" } ] },
       "classic": { "hud": [] }
     },
     "RockSpeedUp": {
@@ -109,7 +112,7 @@
       "classic": {}
     },
     "GameOver": {
-      "modern":  { "hud": [ { "id": "screen_transition", "to": "GameOver", "delayMs": 1000 } ], "music": "stop" },
+      "modern":  { "sound": { "id": "sfx_game_over" }, "hud": [ { "id": "screen_transition", "to": "GameOver", "delayMs": 1000 } ], "music": "stop" },
       "classic": { "hud": [ { "id": "screen_transition", "to": "GameOver", "delayMs": 1000 } ], "music": "stop" }
     }
   }

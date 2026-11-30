@@ -7,12 +7,13 @@ import os
 
 from PIL import Image, ImageDraw
 
-from common import MODERN_DIR, PREVIEW_DIR, ensure
+from common import MODERN_DIR, PREVIEW_DIR, TEX, ensure
 from ui_common import (CX, DIM, GOLD, GREEN, H, TEAL, TEAL_GLOW, TEXT, W, WARN, addglow, backdrop, blit, canvas,
                        chevron, dim, draw_hud, glow_text, hline, keycap, mono, orbitron, pad_hint, panel, play_scene,
                        rect_a, rgba, spaced, sprite, text)
 
 OUT = os.path.join(PREVIEW_DIR, "ui")
+TEX_UI = os.path.join(TEX, "ui")
 HIGH_SCORE_COUNT = 5          # "easy to extend": layout below is a function of this number
 SAMPLE_SCORES = [("ACE", 3860), ("NOVA", 2410), ("ROOKIE", 1730), ("MAVERICK", 960), ("PILOT", 420)]
 
@@ -173,18 +174,29 @@ def game_over(new_high):
 # ------------------------------------------------------------------- 7. about
 def about():
     img = backdrop(150)
-    x0, x1, y0, y1 = 165, 625, 135, 435
+    x0, x1, y0 = 165, 625, 125
+    y1 = y0 + 330
     panel(img, (x0, y0, x1, y1))
-    glow_text(img, (CX, y0 + 44), "GUARDIAN", orbitron(34, 700), TEAL_GLOW, spacing=6, radius=9, strength=1.0)
-    spaced(img, (CX, y0 + 44), "GUARDIAN", orbitron(34, 700), 6, TEXT)
-    hline(img, x0 + 30, x1 - 30, y0 + 78, TEAL, 90)
+    glow_text(img, (CX, y0 + 40), "GUARDIAN", orbitron(34, 700), TEAL_GLOW, spacing=6, radius=9, strength=1.0)
+    spaced(img, (CX, y0 + 40), "GUARDIAN", orbitron(34, 700), 6, TEXT)
+    hline(img, x0 + 30, x1 - 30, y0 + 72, TEAL, 90)
+    # credits: circular avatar (96x96) + name + repo URL as text
+    ax, ay = x0 + 30, y0 + 92
+    ring = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse((ax - 3, ay - 3, ax + 98, ay + 98), outline=rgba(TEAL_GLOW, 220), width=2)
+    img.alpha_composite(ring)
+    av = Image.open(os.path.join(TEX_UI, "avatar_192_round.png")).convert("RGBA").resize((96, 96), Image.LANCZOS)
+    img.alpha_composite(av, (ax, ay))
+    tx = ax + 96 + 24
+    text(img, (tx, y0 + 108), "CREDITS", mono(12), DIM, "lm")
+    text(img, (tx, y0 + 134), "Druzecode", orbitron(20, 700), TEXT, "lm")
+    text(img, (tx, y0 + 164), "https://github.com/Druzecode/Guardian", mono(12), TEAL_GLOW, "lm")
+    hline(img, x0 + 30, x1 - 30, y0 + 206, TEAL, 50)
     lines = [("ORIGINAL 2001 - CST 238 FINAL PROJECT", TEXT), ("MODERNIZED IN .NET / MONOGAME", TEXT),
              ("VERSION  [ set by release build ]", DIM)]
-    for i, (s, c) in enumerate(lines):
-        text(img, (CX, y0 + 108 + 26 * i), s, mono(14), c, "mm")
-    text(img, (CX, y0 + 202), "CREDITS", mono(12), DIM, "mm")
-    text(img, (CX, y0 + 224), "[ names supplied by the project owner ]", mono(14), (200, 214, 235), "mm")
-    text(img, (CX, y0 + 258), "FONTS  ORBITRON + SHARE TECH MONO  (SIL OFL 1.1)", mono(12), DIM, "mm")
+    for i, (t, c) in enumerate(lines):
+        text(img, (CX, y0 + 228 + 24 * i), t, mono(14), c, "mm")
+    text(img, (CX, y0 + 298), "FONTS  ORBITRON + SHARE TECH MONO  (SIL OFL 1.1)", mono(12), DIM, "mm")
     pad_hint(img, "ANY KEY / ESC  BACK", y1 - 14)
     save(img, "08_about")
 
