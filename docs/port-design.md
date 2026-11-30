@@ -1,0 +1,33 @@
+# Guardian .NET port: simulation design
+
+API skeleton: `dotnet/Guardian.Core/Simulation/` (`GameSimulation`, `Ship`/`Enemy`/`Shot`, `GameEvent` records, `IRandomSource`, `IHighScoreTable`). Rules reference: `docs/gameplay-reference.md`. Constants: `GameConfig`.
+
+## Timing
+
+The original has independent Win32 timers, each moving objects a fixed pixels per tick. Windows rounds periods up to its 15.625 ms tick, so the port keeps the original **px per tick** and fires each timer at `GameConfig.EffectiveTimerMs(requested)`. `GameSimulation.Update(dt, input)` keeps one accumulator per timer (ship step, shot move, rock move, spawn, fire repeat, fire cooldown) and runs every timer that is due, so results depend only on total time, not on the caller's frame rate. The renderer interpolates nothing; it draws integer positions. `Update` returns that call's `GameEvent`s.
+
+## Field size
+
+The canvas is 790×570. The world is 790×510, drawn 60 px down (HUD band above). This is deliberate: the original's measured client area was 774×511 (Windows 10/11, 96 DPI), so the port is 16 px wider and 1 px shorter. Anchors are the original's `cy`-relative offsets applied to 510; see `GameConfig`. Level-ups apply every level crossed by a score jump (`PlayerProgress.AddScore` returns one `LevelUp` per level).
+
+## Order within one update, when several timers fire
+
+Timers fire in this order, each as many times as due:
+1. Ship step (left/right from `input`; stops at the clamp limits).
+2. Fire: if `Fire` is held and the cooldown/repeat allow, spawn a shot (`ShotFired`). Multiple shots are allowed.
+3. Shot move (20 px, remove at the top), then shot hit-test. Original mode keeps "one scoring shot per tick".
+4. Rock move, then missed/off-side removal (each miss is counted and penalised), then ship collision, then ONE life check per rock-move tick: if the ship was hit or 3+ misses accumulated, exactly one life is lost and the miss counter resets to 0 (`PlayerProgress.ResolveTick`, `Guardian.cpp:593-598`). Two misses plus a ship hit in one tick cost one life.
+5. Spawn (roll, then x).
+6. Ship respawn and invulnerability countdowns (use real `dt`).
+`AddScore` level-ups are applied immediately and raise `LevelReached`/`ExtraLife`/`RockSpeedUp`; the spawn and rock-move periods change for the next firing. The original's "re-arm resets the timer phase" is dropped.
+
+## Preserved from the original
+Enemy table and roll rules; point values; miss penalty 2x; 3 misses = a life (counter resets on any life loss); level = `Score/500+1` capped at 12 as a high-water mark; extra life at levels 4, 8, 12; spawn interval 3000 down to 500; rock speed steps; ship step 15 px and clamps; shot 20 px/tick, cooldown 300 ms, repeat 400 ms; split into two halves drifting diagonally; negative scores allowed; game over after the last life.
+
+## Deliberately changed
+- **Pause freezes everything**, including shots, ship movement and invulnerability (original: shots and the ship kept moving).
+- **Enemies that leave the side are removed** (`EnemyLeftField`, no penalty). Aliens move left to right only, and leave on the right.
+- **Ship hit does not block.** The ship is hidden for 1.2 s then respawns invulnerable for 1.5 s; the game keeps running. All enemies are cleared at the hit, as in the original (`Guardian.cpp:599`); collisions and misses are ignored while the ship is dead or invulnerable.
+- **Game over stops the simulation** (`GameOver` event) until `NewGame()`; the original restarted at once. Accuracy resets with `NewGame`.
+- **Hit-testing mode** (`GameOptions.Collision`, one flag): `Original` uses `OriginalCollision` (coarse, one-sided shot test, one hit per tick). `PreciseAabb` (default) uses rectangle overlap of the real hitboxes, sprite size minus `EnemyDefinition.Inset` (zero for now), allows several hits per tick, and still uses the 40 px split-half height.
+- High scores: JSON, created if missing, safe on short or corrupt files, one-time `scores.xml` import.
