@@ -6,13 +6,17 @@ API skeleton: `dotnet/Guardian.Core/Simulation/` (`GameSimulation`, `Ship`/`Enem
 
 The original has independent Win32 timers, each moving objects a fixed pixels per tick. Windows rounds periods up to its 15.625 ms tick, so the port keeps the original **px per tick** and fires each timer at `GameConfig.EffectiveTimerMs(requested)`. `GameSimulation.Update(dt, input)` keeps one accumulator per timer (ship step, shot move, rock move, spawn, fire repeat, fire cooldown) and runs every timer that is due, so results depend only on total time, not on the caller's frame rate. The renderer interpolates nothing; it draws integer positions. `Update` returns that call's `GameEvent`s.
 
+## Field size
+
+The canvas is 790×570. The world is 790×510, drawn 60 px down (HUD band above). This is deliberate: the original's measured client area was 774×511 (Windows 10/11, 96 DPI), so the port is 16 px wider and 1 px shorter. Anchors are the original's `cy`-relative offsets applied to 510; see `GameConfig`. Level-ups apply every level crossed by a score jump (`PlayerProgress.AddScore` returns one `LevelUp` per level).
+
 ## Order within one update, when several timers fire
 
 Timers fire in this order, each as many times as due:
 1. Ship step (left/right from `input`; stops at the clamp limits).
 2. Fire: if `Fire` is held and the cooldown/repeat allow, spawn a shot (`ShotFired`). Multiple shots are allowed.
 3. Shot move (20 px, remove at the top), then shot hit-test. Original mode keeps "one scoring shot per tick".
-4. Rock move, then missed/off-side removal, then ship collision, then the 3-miss check.
+4. Rock move, then missed/off-side removal (each miss is counted and penalised), then ship collision, then ONE life check per rock-move tick: if the ship was hit or 3+ misses accumulated, exactly one life is lost and the miss counter resets to 0 (`PlayerProgress.ResolveTick`, `Guardian.cpp:593-598`). Two misses plus a ship hit in one tick cost one life.
 5. Spawn (roll, then x).
 6. Ship respawn and invulnerability countdowns (use real `dt`).
 `AddScore` level-ups are applied immediately and raise `LevelReached`/`ExtraLife`/`RockSpeedUp`; the spawn and rock-move periods change for the next firing. The original's "re-arm resets the timer phase" is dropped.
