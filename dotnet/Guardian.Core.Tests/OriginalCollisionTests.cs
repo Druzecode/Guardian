@@ -34,7 +34,7 @@ public class OriginalCollisionTests
     [Fact]
     public void SplitHalf_UsesHitHeight40()
     {
-        // y1 = 315: big/small y2 = 360 (not shootable) but a half's y2 = 355 is also not; y1 = 314 -> half 354 ok, small 359 no.
+        // y1 = 314: a half's y2 = 354 (< 355, shootable) but a small rock's y2 = 359 (not shootable).
         var half = EnemyCatalog.SplitHalf;
         Assert.True(OriginalCollision.ShotHitsRock(120, 300, 100, 314, half.Width, half.HitHeight));
         Assert.False(OriginalCollision.ShotHitsRock(120, 300, 100, 314, Small.Width, Small.HitHeight));

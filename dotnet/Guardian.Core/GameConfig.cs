@@ -38,10 +38,17 @@ public static class GameConfig
     public const int ScreenWidth = 790;
     public const int ScreenHeight = 570;
 
-    /// <summary>World width (cx). Original client width was ~774; 790 chosen to match the canvas.</summary>
+    /// <summary>
+    /// World width (cx). DELIBERATE choice: the measured original client width was 774, but the port uses the full
+    /// 790 canvas width. Effect: ship limits (right edge 701 instead of ~685), spawn ranges and cargo x differ slightly.
+    /// </summary>
     public const int PlayfieldWidth = 790;
 
-    /// <summary>World height (cy). Original client height was 511 (see above); rounded to 510.</summary>
+    /// <summary>
+    /// World height (cy). DELIBERATE choice: the measured original client height was 511; the port uses 510 so the
+    /// canvas splits into a round 60 px HUD band plus 510 px field. Every cy-relative anchor is 1 px higher than the
+    /// original's (e.g. ship top 356 vs 357); this is immaterial to play and is not to be "corrected".
+    /// </summary>
     public const int PlayfieldHeight = 510;
 
     /// <summary>Canvas y of world y = 0 (HUD band above).</summary>
@@ -177,7 +184,10 @@ public static class GameConfig
     public static double ShotTickMs => EffectiveTimerMs(ShotTimerMs);
     public static double ShipTickMs => EffectiveTimerMs(ShipTimerMs);
 
-    /// <summary>Derived: 20 px / 15.625 ms = 1280 px/s (nominal 2000 was never achieved on Windows).</summary>
+    public static double ShotRepeatTickMs => EffectiveTimerMs(ShotRepeatIntervalMs);
+    public static double ShotCooldownTickMs => EffectiveTimerMs(ShotCooldownMs);
+
+    /// <summary>Derived: 20 px / 15.625 ms = 1280 px/s (the nominal 2000 is not reached at the default 15.625 ms tick).</summary>
     public static double ShotSpeedPxPerSec => ShotPxPerTick * 1000.0 / ShotTickMs;
 
     /// <summary>Derived: 15 px / 46.875 ms = 320 px/s.</summary>

@@ -160,11 +160,11 @@ public class GameConfigTests
     }
 
     [Fact]
-    public void MultipleShotsAreAllowed_NoConcurrentShotCap()
+    public void FireTimers_AreRoundedUpToTicks_AndRepeatOutlastsCooldown()
     {
-        // Documents the original: no one-shot-at-a-time rule; only the cooldown and repeat timers limit fire.
-        Assert.Equal(300, GameConfig.ShotCooldownMs);
-        Assert.Equal(400, GameConfig.ShotRepeatIntervalMs);
-        Assert.True(GameConfig.ShotRepeatIntervalMs > GameConfig.ShotCooldownMs);
+        // The original has no concurrent-shot cap; only these two timers limit fire (a simulation test will cover multiple shots).
+        Assert.Equal(312.5, GameConfig.ShotCooldownTickMs, 6);
+        Assert.Equal(406.25, GameConfig.ShotRepeatTickMs, 6);
+        Assert.True(GameConfig.ShotRepeatTickMs > GameConfig.ShotCooldownTickMs);
     }
 }
