@@ -20,6 +20,7 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
     private Assets _assets = null!;
     private FontSystem _fonts = null!;
     private GameSimulation _sim = null!;
+    private Effects.EffectsDirector _fx = null!;
     private SpriteSet _set = SpriteSet.Modern;
     private KeyboardState _prevKeys;
     private double _time;
@@ -56,6 +57,8 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
         if (File.Exists(font)) _fonts.AddFont(File.ReadAllBytes(font));
 
         _sim = new GameSimulation(new GameOptions(), new SystemRandomSource(new Random()));
+        _fx = new Effects.EffectsDirector(GraphicsDevice, _assets, Path.Combine(AppContext.BaseDirectory, "Content"));
+        _fx.OnNewGame();
 
         var rng = new Random(12345);
         for (int i = 0; i < _stars.Length; i++)
@@ -75,13 +78,16 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
 
         if (_sim.IsGameOver)
         {
-            if (Pressed(Keys.Enter)) _sim.NewGame();
+            if (Pressed(Keys.Enter)) { _sim.NewGame(); _fx.OnNewGame(); }
         }
         else
         {
             if (Pressed(Keys.P)) _sim.TogglePause();
-            _sim.Update(Step, new InputState(keys.IsKeyDown(Keys.Left), keys.IsKeyDown(Keys.Right), keys.IsKeyDown(Keys.Space)));
+            _fx.PreUpdate(_sim);
+            var events = _sim.Update(Step, new InputState(keys.IsKeyDown(Keys.Left), keys.IsKeyDown(Keys.Right), keys.IsKeyDown(Keys.Space)));
+            _fx.Handle(events, _sim, _set == SpriteSet.Classic);
         }
+        _fx.Update((float)Step.TotalSeconds, _sim.IsPaused);
 
         if (!_sim.IsPaused)
         {
@@ -114,10 +120,12 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
         _spriteBatch.End();
 
         // World: shifted below the HUD band.
-        var world = Matrix.CreateTranslation(0, GameConfig.PlayfieldTopOffset, 0) * canvas;
+        var shake = _fx.ShakeOffset;    // zero in classic mode: no shake effects are triggered there
+        var world = Matrix.CreateTranslation(shake.X, GameConfig.PlayfieldTopOffset + shake.Y, 0) * canvas;
         _spriteBatch.Begin(samplerState: sampler, blendState: BlendState.NonPremultiplied, transformMatrix: world);
         DrawWorld();
         _spriteBatch.End();
+        _fx.DrawWorld(_spriteBatch, world, sampler, _sim);
 
         // HUD and overlays (canvas coordinates; text on its own batch).
         _spriteBatch.Begin(samplerState: sampler, blendState: BlendState.NonPremultiplied, transformMatrix: canvas);
@@ -172,12 +180,16 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
         _spriteBatch.Draw(_assets.Pixel, new Rectangle(0, 0, GameConfig.ScreenWidth, GameConfig.PlayfieldTopOffset), panel);
 
         // Text uses FontStashSharp's own batching; draw in this same batch.
-        DrawText(small, $"SCORE {p.Score,6}", 16, 20, new Color(232, 244, 255));
+        DrawScaledText(small, $"SCORE {p.Score,6}", 16, 20, new Color(232, 244, 255), _fx.ScorePopScale);
         DrawText(small, $"LEVEL {p.Level,2}{(p.Level >= GameConfig.MaxLevel ? " MAX" : "")}", 220, 20, new Color(232, 244, 255));
         DrawText(small, "LIVES", 380, 20, new Color(127, 147, 181));
         for (int i = 0; i < Math.Min(p.Lives, 7); i++)
-            _spriteBatch.Draw(_assets.Get(SpriteSet.Modern, "hud_ship_icon"), new Rectangle(450 + i * 32, 16, 28, 28), Color.White);
+        {
+            int size = (int)(28 * _fx.LifePopScale);
+            _spriteBatch.Draw(_assets.Get(SpriteSet.Modern, "hud_ship_icon"), new Rectangle(450 + i * 32 + (28 - size) / 2, 16 + (28 - size) / 2, size, size), _fx.LifeTint);
+        }
         DrawText(small, $"ACC {(_sim.ShotsFired == 0 ? "--" : _sim.Accuracy + "%")}", 690, 20, new Color(232, 244, 255));
+        _fx.DrawHud(_spriteBatch, small, big);
 
         if (_sim.IsPaused) Center(big, "PAUSED", 280);
         if (_sim.IsGameOver)
@@ -188,6 +200,9 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
             Center(small, "Press Enter to play again", 330);
         }
     }
+
+    private void DrawScaledText(SpriteFontBase font, string text, float x, float y, Color color, float scale) =>
+        font.DrawText(_spriteBatch, text, new Vector2(x, y - (scale - 1f) * 10f), color, scale: new Vector2(scale, scale));
 
     private void DrawText(SpriteFontBase font, string text, float x, float y, Color color) =>
         font.DrawText(_spriteBatch, text, new Vector2(x, y), color);
