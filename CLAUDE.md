@@ -9,6 +9,7 @@ Guardian is a 2001 student project (CST 238 final project): a Win32 game where t
 ## Building and running
 
 - The only checked-in build definition is the VC6 project, `Guardian.dsp` (open `Guardian.dsw` in VC6, or let a modern Visual Studio upgrade it). Modern MSBuild can't open it directly, and no `.vcxproj` exists yet.
+- **Quick build:** run `build.bat [x86|x64]` (default x64) from the repo root. It finds Visual Studio via `vswhere` (or set `VCVARSALL`), writes `bin\<arch>\Guardian.exe` plus the runtime files, and puts objects in `obj\<arch>\`. Both dirs are git-ignored. Run the exe from inside its `bin\<arch>` folder. An existing `bin\<arch>\scores.xml` is kept across rebuilds. The manual commands it wraps are below.
 - **Verified build (2026-11-30, VS 18 Community, MSVC 14.52, Windows SDK 10.0.26100):** compiles, links and runs as a 32-bit exe with the command below. It needs the "Desktop development with C++" workload and a Windows SDK (which supplies `htmlhelp.lib`). Run from a `vcvars32.bat` environment, in the repo root:
   ```
   mkdir out
