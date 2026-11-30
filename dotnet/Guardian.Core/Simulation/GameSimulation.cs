@@ -126,12 +126,13 @@ public sealed class GameSimulation
         if (_paused || _gameOver || dt <= TimeSpan.Zero) return _events;
         double ms = dt.TotalMilliseconds;
 
+        // Respawn/invulnerability first, so a hit raised later in this update is not counted down by this update's dt.
+        TickShipTimers(dt.TotalSeconds);
         StepShip(ms, input);
         Fire(ms, input);
         MoveShots(ms);
         if (!MoveRocks(ms)) return _events;     // game over
         Spawn(ms);
-        TickShipTimers(dt.TotalSeconds);
         return _events;
     }
 
@@ -417,6 +418,24 @@ public sealed class GameSimulation
         {
             _ship.InvulnerableRemaining = Math.Max(0, _ship.InvulnerableRemaining - seconds);
         }
+    }
+
+    // ===== test hooks (internal; visible to Guardian.Core.Tests only) ========
+
+    /// <summary>Adds an enemy of <paramref name="type"/> at world (x, y) with no random roll. For tests only.</summary>
+    internal Enemy AddEnemyForTest(EnemyType type, int x, int y)
+    {
+        var enemy = new Enemy { Id = _nextId++, Definition = EnemyCatalog.Get(type), X = x, Y = y };
+        _enemies.Add(enemy);
+        return enemy;
+    }
+
+    /// <summary>Adds points through the simulation's own scoring path, so level-up events are raised. For tests only.</summary>
+    internal IReadOnlyList<GameEvent> AddScoreForTest(int points)
+    {
+        _events.Clear();
+        Score(_progress.AddScore(points));
+        return new List<GameEvent>(_events);
     }
 
     // ===== helpers ============================================================

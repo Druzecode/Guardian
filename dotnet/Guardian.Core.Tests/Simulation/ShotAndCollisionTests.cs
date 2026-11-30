@@ -155,7 +155,11 @@ public class ShotAndCollisionTests
 
         var events = StepUntil(sim, ev => ev.OfType<RockSplit>().Any(), 3000);
 
+        // The big rock is both destroyed (scored) and split: both events come from the same hit.
+        var destroyed = events.OfType<EnemyDestroyed>().Single();
+        Assert.Equal((EnemyType.BigRock, 15), (destroyed.Type, destroyed.Points));
         var split = events.OfType<RockSplit>().Single();
+        Assert.Equal(destroyed.EnemyId, split.EnemyId);
         Assert.Equal(300, split.X);
         var left = sim.Enemies.Single(e => e.Split == SplitSide.Left);
         var right = sim.Enemies.Single(e => e.Split == SplitSide.Right);
