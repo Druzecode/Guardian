@@ -49,3 +49,7 @@ Temporary Items
 # Build output
 bin/
 obj/
+
+# Python bytecode
+__pycache__/
+*.pyc

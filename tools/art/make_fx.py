@@ -1,6 +1,7 @@
 """Procedural effect textures (white/neutral so the game can tint them).
 
-Output: Content/Textures/fx/<name>.png   (2x of the logical size in the spec)
+Output: Content/Textures/fx/<name>.png   (2x the logical sizes listed in
+docs/art-direction.md section 2.4; check_sizes.py verifies them)
 """
 import math
 import os

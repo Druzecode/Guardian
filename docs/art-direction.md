@@ -85,8 +85,8 @@ All sizes are in logical px (790×570 canvas). "Texture" is the modern PNG size 
 | Alien | `BMP00007.BMP` | 98×45 | 196×90 | 98×45 | **98×45** | Flying saucer, three green dome lights |
 | Player shot | `BMP00005.BMP` (`IDB_SHOT2`, 8×30) | **8×29** (bitmap 8×30, drawn clipped, `Shot.cpp:48`) | 16×60 | 8×30 | **not a rectangle.** Only the shot's top y is tested, against `y1−20 ≤ y ≤ y2` of the rock (`Rock.cpp:159`), and its two x edges are tested one at a time against `x1 < x < x2` (`Rock.cpp:161`) | Draw source rect (0,0,8·s,29·s). Glow is a **separate** additive sprite with no hitbox. Hit-testing logic is specified by Developer #1's gameplay reference, not by the sprite size |
 | Shot glow | new (generated) | 24×54 | 48×108 | – | none | Additive halo drawn under the shot, centred on it. Visual only |
-| Cargo ship | `BMP00011.BMP` (`IDB_CARGO`) | 400×70 (original draws 400×50) | 800×140 | 400×70 | **none** (never hit) | See 2.3 |
-| Ship explosion | `id_shipe.bmp`, `bmp00012–14` | 75×75 ×4 frames | particles (below) | 75×75 ×4 | none | Classic = 4 original frames |
+| Cargo ship | `BMP00011.BMP` (`IDB_CARGO`) | 400×70 **by choice** (original draws 400×50, `Guardian.cpp:235`) | 800×140 | 400×70 | **none** (never hit) | We draw all 70 rows on purpose; see 2.3 |
+| Ship explosion | `id_shipe.bmp`, `bmp00012–14` | 74×74 ×4 frames (original draws 74, `Player.cpp:137-146`; bitmaps are 75×75) | particles (below) | 75×75 ×4 | none | Classic = 4 original frames, source rect (0,0,74,74) |
 | Enemy explosion | `BMP00008–10` | 48×48 ×3 frames | particles (below) | 48×48 ×3 | none | Classic = 3 original frames |
 | Ship icon (HUD lives) | derived from ship | 28×28 | 56×56 | – | none | |
 
@@ -151,7 +151,12 @@ These are in the Lead Developer's `GameConfig` as world-y constants; this table 
 | `fx_smoke` | 32×32 | 64×64 | Dark puff, alpha-blended, rock explosions only |
 | `fx_debris_a/b/c` | 10×10 / 12×8 / 8×12 | 2× | Rock chunks, rotating, rock explosions |
 | `fx_ring` | 64×64 | 128×128 | Thin shockwave ring, scales 0.2→1.6 over 0.3 s |
-| `fx_flash` | 1×1 | 1×1 | White pixel for full-screen flash overlay |
+| `star_glint` | 8×8 | 16×16 | Cross glint for a few near-layer stars |
+| `shot_glow` | 24×54 | 48×108 | Additive halo behind each shot (beams at texture x 16–19 and 28–31) |
+| `hud_ship_icon` (in `modern/`) | 28×28 | 56×56 | Lives icon in the HUD, derived from the modern ship |
+| full-screen flash | 1×1 | – | **Not a file**: create a 1×1 white `Texture2D` at runtime |
+
+These sizes (and every sprite size above) are enforced by `tools/art/check_sizes.py`, which compares the generated PNGs and `common.SPRITES` against literals taken from the original source, independent of the scripts' own tables.
 
 Explosion footprint should roughly match the originals: enemy ≈ 48×48 and ship ≈ 74×74 core with particles spreading to ~1.5× that.
 
@@ -164,7 +169,7 @@ A single translucent **top bar**, 790×32, panel style from 1.2, with three zone
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ PILOT  DREW        SCORE 000450        LEVEL 2  ▕███░░░░░▏     ▲▲▲   ACC 72% │  y = 0..32
+│ PILOT  ACE         SCORE 000450        LEVEL 2  ▕███░░░░░▏     ▲▲▲   ACC 72% │  y = 0..32
 └──────────────────────────────────────────────────────────────────────────────┘
  x=16 (left)         x≈210               x≈395 (center)           x≈610 / 774 (right)
 ```
@@ -294,6 +299,20 @@ docs/art-preview/    # generated contact sheets
 3. `make_modern.py` for ship, enemies, shot, cargo ship; contact-sheet review.
 4. HUD/screens: I supply layout numbers (this doc) and the fonts; the Lead Dev builds them in MonoGame. I can provide a layout-reference PNG mockup if useful.
 5. Optional: bloom shader and nebula.
+
+### 5.6 Resolution of the pipeline peer review (E3, against 2fe1733)
+1. **Ship 74×74.** Draw and hit size are 74×74. The textures stay at the full bitmap (75×75 classic, 150×150 modern) and the game crops the source rectangle (0,0,74·s,74·s). The same applies to the 4 ship-explosion frames (drawn 74, `Player.cpp:137-146`).
+2. **Shot 8×29.** Draw size is 8×29 (`Shot.cpp:48`); textures stay 8×30 / 16×60 and the game crops the source rectangle (0,0,8·s,29·s).
+3. **Cargo ship: all 70 rows on purpose.** The original draws only 400×50 (`Guardian.cpp:235`), probably because the status bar hid the rest. We draw the full 400×70 image (800×140 texture), so the draw size is 400×70 and the contact sheet shows all 70 rows. `check_sizes.py` records this as the one deliberate deviation.
+4. **Size check is no longer circular.** `check_sizes.py` holds independent literals (with source citations) and fails the build on any mismatch; `test_check_sizes.py` proves it catches a drifted ship, shot, cargo and comet size.
+5. **Bytecode.** `__pycache__/` and `*.pyc` are git-ignored and the committed `.pyc` files were removed.
+6. **Halves.** They reuse `enemy_rock_small` (no extra texture), are drawn 50×45 and hit-tested at height **40** (`Rock.cpp:63-81`). The 40 is gameplay logic, not art (section 2.1).
+7. **Ship explosion frames** are 75×75 bitmaps drawn at 74×74 (item 1); enemy explosion frames are 48×48 in both.
+8. **Missing font** now stops the preview/UI scripts with an error instead of silently falling back.
+9. **Reproducibility.** Pillow is pinned in `tools/art/requirements.txt` (`Pillow==13.0.0`). Output is byte-identical only for the same Pillow and zlib versions; with other versions it is visually, not byte, identical.
+10. Preview comments and import order fixed.
+11. **HUD icon and FX sizes** are listed in 2.4 and checked by `check_sizes.py`.
+12. **Run scripts as files** (`python tools/art/build_all.py`), not as modules: stated in the README.
 
 ## 6. Open questions / needs a decision
 
