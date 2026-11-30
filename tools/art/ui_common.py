@@ -9,7 +9,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-from common import CONTENT, FX_DIR, MODERN_DIR, rng
+from common import CONTENT, FX_DIR, MODERN_DIR, rng, source_rect
 from preview import add_glow, load, starfield
 
 W, H = 790, 570
@@ -118,9 +118,8 @@ def keycap(img, x, y, label, font=None, h=26, pad=10):
 
 def sprite(name, size=None, crop=None, folder=MODERN_DIR):
     im = load(folder, name)
-    if crop:
-        s = im.width // {"ship": 75, "shot": 8}.get(name, im.width)
-        im = im.crop((0, 0, crop[0] * s, crop[1] * s))
+    if crop:   # the game's source rectangle (draw size x texture scale)
+        im = im.crop(source_rect(name, 2 if folder == MODERN_DIR else 1))
     if size and im.size != tuple(size):
         im = im.convert("RGBa").resize(tuple(size), Image.LANCZOS).convert("RGBA")
     return im

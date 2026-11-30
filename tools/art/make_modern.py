@@ -8,14 +8,15 @@ Two strategies (see docs/art-direction.md section 5.1):
     re-synthesised *inside the original silhouette* (rocks: the inscribed
     ellipse; comet: the original mask; shot: the original twin-beam layout).
 
-Output: Content/Textures/modern/<name>.png  (size = 2 x logical size)
+Output: Content/Textures/modern/<name>.png  (size = 2 x the original bitmap;
+the game draws the 2 x draw-size source rectangle, see common.SPRITES)
 """
 import math
 import os
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from common import MODERN_DIR, SPRITES, cutout, load_bmp, rng, save_png
+from common import MODERN_DIR, SPRITES, bitmap_size, cutout, load_bmp, rng, save_png
 
 
 # --- palette (docs/art-direction.md 1.2) ---------------------------------
@@ -246,8 +247,8 @@ def main():
 
     for name, img in made.items():
         if name in SPRITES:
-            lw, lh = SPRITES[name][2]
-            assert img.size == (lw * 2, lh * 2), (name, img.size)
+            bw, bh = bitmap_size(name)
+            assert img.size == (bw * 2, bh * 2), (name, img.size, "expected 2x the original bitmap")
         save_png(img, os.path.join(MODERN_DIR, name + ".png"))
         print(f"modern/{name}.png  {img.size[0]}x{img.size[1]}")
 

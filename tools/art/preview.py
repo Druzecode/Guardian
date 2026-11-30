@@ -2,13 +2,12 @@
 
 Output: docs/art-preview/contact_sheet.png (reads the generated PNGs only).
 """
-import os
-
 import math
+import os
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from common import CLASSIC_DIR, CONTENT, FX_DIR, MODERN_DIR, PREVIEW_DIR, SPRITES, ensure, rng
+from common import CLASSIC_DIR, CONTENT, FX_DIR, MODERN_DIR, PREVIEW_DIR, SPRITES, ensure, rng, source_rect
 
 W, H = 790, 570
 BG = (14, 18, 34)
@@ -16,10 +15,10 @@ FONT = os.path.join(CONTENT, "Fonts", "share-tech-mono", "ShareTechMono-Regular.
 
 
 def font(size):
-    try:
-        return ImageFont.truetype(FONT, size)
-    except OSError:
-        return ImageFont.load_default()
+    """The real font or a hard failure: a silent fallback would change the sheet."""
+    if not os.path.isfile(FONT):
+        raise SystemExit(f"missing font {FONT} (see tools/art/README.md)")
+    return ImageFont.truetype(FONT, size)
 
 
 def load(d, name):
@@ -69,9 +68,9 @@ def scene(modern):
     canvas = starfield(W, H) if modern else Image.new("RGB", (W, H), (0, 0, 0))
 
     def put(name, x, y):
-        im = load(d, name)
-        if modern:
-            im = at_logical(im, tuple(SPRITES[name][2]))
+        # draw exactly what the game draws: the source rectangle of the draw size
+        im = load(d, name).crop(source_rect(name, 2 if modern else 1))
+        im = at_logical(im, tuple(SPRITES[name][2]))
         canvas.paste(im, (x, y), im)
         return im
 
@@ -85,14 +84,14 @@ def scene(modern):
     sx, sy = W // 2 - 39, H - 154
     put("ship", sx, sy)
     for sh_y in (sy - 40, sy - 150):
-        put("shot", sx + 32, sh_y)
+        put("shot", sx + 33, sh_y)
     if modern:
         for sh_y in (sy - 40, sy - 150):
             canvas = add_glow(canvas, load(FX_DIR, "shot_glow"), (sx + 36, sh_y + 15), (255, 70, 60), 0.5, 0.9)
         # engine glow under the ship
         for ex in (sx + 22, sx + 52):
             canvas = add_glow(canvas, load(FX_DIR, "fx_glow"), (ex, sy + 70), (60, 220, 230), 0.35, 0.8)
-        # an explosion built from the fx textures, at the small rock near (300,250)
+        # an explosion built from the fx textures, at (600, 110)
         r = rng("preview_explosion")
         cx, cy = 560 + 40, 90 + 20
         canvas = add_glow(canvas, load(FX_DIR, "fx_glow"), (cx, cy), (255, 150, 40), 0.8, 1.0)
@@ -112,7 +111,7 @@ def label(draw, xy, text, size=14, fill=(232, 244, 255)):
     draw.text(xy, text, font=font(size), fill=fill)
 
 
-def checker(w, h, c1=(34, 36, 48), c2=(48, 50, 66), s=8):
+def checker(w, h, c1=(70, 74, 92), c2=(92, 96, 118), s=8):
     img = Image.new("RGB", (w, h), c1)
     d = ImageDraw.Draw(img)
     for y in range(0, h, s):
@@ -143,7 +142,7 @@ def main():
     sheet = Image.new("RGB", (sheet_w, 2600), (20, 22, 30))
     d = ImageDraw.Draw(sheet)
 
-    label(d, (10, 6), "CLASSIC (1x, original size)      in-scene mock-up at 790x570", 16)
+    label(d, (10, 6), "CLASSIC (1x)  ship 74x74, shot 8x29 (source rects), cargo 70 rows", 15)
     label(d, (W + 20, 6), "MODERN (2x textures drawn at logical size)", 16)
     sheet.paste(scene(False), (10, 30))
     sheet.paste(scene(True), (W + 20, 30))
