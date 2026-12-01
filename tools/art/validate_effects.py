@@ -10,7 +10,7 @@ import sys
 
 from common import CONTENT, FX_DIR, CLASSIC_DIR
 
-# From dotnet/Guardian.Core/Simulation/GameEvents.cs (commit 4eb5d48).
+# From Guardian.Core/Simulation/GameEvents.cs (commit 4eb5d48).
 EVENTS = ["ShotFired", "EnemyDestroyed", "RockSplit", "EnemyMissed", "EnemyLeftField", "ShipHit",
           "ShipRespawned", "LevelReached", "ExtraLife", "RockSpeedUp", "GameOver"]
 ENEMY_TYPES = ["SmallRock", "BigRock", "Comet", "Alien"]

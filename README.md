@@ -4,8 +4,8 @@ A 2001 student project (CST 238 final project): move a ship along the bottom of 
 
 This repo has two versions:
 
-- **The original** Win32 / C++ game (repo root), built for Visual C++ 6.0 and now building on modern MSVC.
-- **The .NET port** (`dotnet/`): the same game in C# with MonoGame, with new art, a starfield, effects, sound and menus. F2 switches between the new and the original 2001 sprites.
+- **The original** Win32 / C++ game (`Original/`), built for Visual C++ 6.0 and now building on modern MSVC.
+- **The .NET port** (repo root: `Guardian.sln`, `Guardian.Game/`, `Guardian.Core/`): the same game in C# with MonoGame, with new art, a starfield, effects, sound and menus. F2 switches between the new and the original 2001 sprites.
 
 Screenshots and mockups are in `docs/art-preview/` (`contact_sheet.png`, `ui/`).
 
@@ -21,12 +21,12 @@ Screenshots and mockups are in `docs/art-preview/` (`contact_sheet.png`, `ui/`).
 
 ## Build and run: .NET port
 
-Needs the .NET SDK (10 or later). If `dotnet` is not on your PATH, use `"C:\Program Files\dotnet\dotnet.exe"`.
+Needs the .NET SDK (10 or later). If `dotnet` is not on your PATH, use `"C:\Program Files\dotnet\dotnet.exe"`. Run these from the repo root.
 
 ```
-dotnet build dotnet\Guardian.sln
-dotnet test  dotnet\Guardian.sln
-dotnet run --project dotnet\Guardian.Game
+dotnet build Guardian.sln
+dotnet test  Guardian.sln
+dotnet run --project Guardian.Game
 .\publish.ps1        # single-file Release build in bin\dotnet\
 ```
 
@@ -34,7 +34,7 @@ High scores (`scores.json`) and your last pilot name (`settings.json`) are saved
 
 ## Build and run: original C++ game
 
-Needs Visual Studio with the "Desktop development with C++" workload.
+Needs Visual Studio with the "Desktop development with C++" workload. Run these from `Original/`.
 
 ```
 build.bat            # x64 (or: build.bat x86)
@@ -42,8 +42,8 @@ cd bin\x64
 Guardian.exe
 ```
 
-Run it from inside `bin\x64`: it loads its sound, scores and help files from the current folder.
+Run it from inside `bin\x64`: it loads its sound, scores and help files from the current folder. The prebuilt copy is in `Original/Game/`.
 
 ## More
 
-`CLAUDE.md` has the architecture of both versions. Design notes are in `docs/`.
+`CLAUDE.md` has the architecture of both versions. Design notes are in `docs/`. Art and audio generators are in `tools/`.

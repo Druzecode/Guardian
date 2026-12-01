@@ -2,7 +2,7 @@
 
 Same format family as the originals Shot.wav / Hit.WAV: PCM, 8-bit unsigned,
 mono, 11025 Hz, peak close to full scale (originals peak at +/-126, RMS 33-50).
-Output: dotnet/Guardian.Game/Content/Audio/<name>.wav
+Output: Guardian.Game/Content/Audio/<name>.wav
 
 Run from the repo root:  python tools/audio/make_sounds.py
 """
@@ -13,7 +13,7 @@ import wave
 
 RATE = 11025
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "dotnet", "Guardian.Game", "Content", "Audio")
+OUT = os.path.join(ROOT, "Guardian.Game", "Content", "Audio")
 
 # note name -> Hz (equal temperament, A4 = 440)
 NOTES = {n: 440.0 * 2 ** ((i - 9) / 12) for n, i in (

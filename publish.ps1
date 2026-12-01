@@ -10,7 +10,7 @@ if (-not $dotnet) { $dotnet = 'C:\Program Files\dotnet\dotnet.exe' }
 
 $root = $PSScriptRoot
 $out = Join-Path $root 'bin\dotnet'
-$publishArgs = @('publish', (Join-Path $root 'dotnet\Guardian.Game\Guardian.Game.csproj'),
+$publishArgs = @('publish', (Join-Path $root 'Guardian.Game\Guardian.Game.csproj'),
     '-c', 'Release', '-r', 'win-x64', '-o', $out, '--nologo')
 if ($FrameworkDependent) {
     $publishArgs += @('--self-contained', 'false')

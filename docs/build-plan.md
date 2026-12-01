@@ -31,7 +31,7 @@ Decide whether the `AddScore` fix belongs in the "original" tag. My recommendati
    - Implicit conversions and `const char*` strings
    - `HighScores` leaks (`token`)
    - `htmlhelp.lib`: it comes from the Windows SDK or HTML Help Workshop and isn't in the repo.
-4. Run. Every runtime file is opened by a relative path from the working directory: `Guardian Music.wav`, `Shot.wav`, `Hit.WAV`, `scores.xml`, `GuardianHelp.chm`. The repo root has copies of all of them. `Game/` lacks `Guardian Music.wav`. Run from the root, or copy the music file into `Game/`.
+4. Run. Every runtime file is opened by a relative path from the working directory: `Guardian Music.wav`, `Shot.wav`, `Hit.WAV`, `scores.xml`, `GuardianHelp.chm`. `Original/` has copies of all of them. `Original/Game/` lacks `Guardian Music.wav`. Run from `Original/`, or copy the music file into `Original/Game/`.
 5. Smoke test: name prompt, move with the arrow keys, fire with Space, pause with P, rocks fall and split, a high score is saved to `scores.xml`, music loops, and the help file opens. Note that `SaveScore` silently does nothing if `scores.xml` is missing.
 
 ## Phase 2 – Tag the original
@@ -45,7 +45,7 @@ Decide whether the `AddScore` fix belongs in the "original" tag. My recommendati
 
 ### Open decisions (ask the user; recommendations in brackets)
 1. **Rendering technology** [MonoGame; WinForms/WPF canvas if staying close to the original]. The Designer's doc also lists Direct2D and SDL2 for a C++ upgrade, so confirm that the user wants the .NET path rather than modernizing in C++.
-2. **Repo layout** [same repo, `dotnet/` folder, on a branch].
+2. **Repo layout** [same repo, .NET port at the root, the original moved to `Original/`].
 3. **Fidelity** [ask: an exact copy of the original feel, or room to redesign?]. The Designer's open question is whether the 2001 look should remain an option.
 
 ### Recommended approach

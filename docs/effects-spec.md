@@ -1,6 +1,6 @@
 # Guardian – Effects and Audio Spec (renderer contract)
 
-The simulation (`Guardian.Core`, `GameEvents.cs` at 4eb5d48) emits events; it never calls the renderer. The renderer and audio layer react to each event using **`dotnet/Guardian.Game/Content/Data/effects.json`**. This doc describes that file. Visual priorities and rationale are in `docs/art-direction.md` section 4; HUD element layouts are in `docs/ui-spec.md`.
+The simulation (`Guardian.Core`, `GameEvents.cs` at 4eb5d48) emits events; it never calls the renderer. The renderer and audio layer react to each event using **`Guardian.Game/Content/Data/effects.json`**. This doc describes that file. Visual priorities and rationale are in `docs/art-direction.md` section 4; HUD element layouts are in `docs/ui-spec.md`.
 
 Validate after any edit: `python tools/art/validate_effects.py` (checks every reference, that all events are present in both modes, and the particle budget).
 
@@ -86,7 +86,7 @@ Particle budget (checked by the validator): worst single event is `ShipHit` with
 
 ## 4. Audio files
 
-The three originals were copied byte-for-byte from the repo root into `dotnet/Guardian.Game/Content/Audio/` with clean names. The three `new` sounds are synthesised by `python tools/audio/make_sounds.py` (stdlib only, deterministic: square/pulse waves with decay envelopes, plus noise for the game-over rumble) in the same format family as the originals. Nothing was downloaded. **I could not listen to them**: the format, length and determinism are verified, but the project owner should audition them and tell me what to change (pitch, tempo and volume are all constants in the script and `volume` in `effects.json`).
+The three originals were copied byte-for-byte from `Original/` into `Guardian.Game/Content/Audio/` with clean names. The three `new` sounds are synthesised by `python tools/audio/make_sounds.py` (stdlib only, deterministic: square/pulse waves with decay envelopes, plus noise for the game-over rumble) in the same format family as the originals. Nothing was downloaded. **I could not listen to them**: the format, length and determinism are verified, but the project owner should audition them and tell me what to change (pitch, tempo and volume are all constants in the script and `volume` in `effects.json`).
 
 | New file | Original | Format | Length | Size | Used for |
 |---|---|---|---|---|---|
@@ -99,7 +99,7 @@ The three originals were copied byte-for-byte from the repo root into `dotnet/Gu
 
 Notes for the implementer:
 - The two effects are low-fidelity 8-bit/11 kHz by design (2001). Don't resample or filter them; MGCB's SoundEffect importer keeps the rate. The shot (0.35 s) is longer than the fire repeat, so overlaps happen: `maxVoices` 3 for the shot, 4 for the hit.
-- The music is large; import it with the **Song** processor (streamed, not loaded into memory). The file is also in the repo root, and git stores identical content once.
+- The music is large; import it with the **Song** processor (streamed, not loaded into memory). The file is also in `Original/`, and git stores identical content once.
 - The original played all effects through one `PlaySound(..., SND_ASYNC)` channel, so a new sound cut the previous one. Modern mode allows overlap; classic mode sets `singleVoice`.
 
 ### Events with no sound (flagged)
