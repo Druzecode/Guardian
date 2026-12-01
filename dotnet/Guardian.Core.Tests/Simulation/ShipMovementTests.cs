@@ -131,12 +131,15 @@ public class ShipMovementTests
         var sim = Precise();
         StartRightOfCentre(sim);
         Advance(sim, 1, LeftHeld);
-        Advance(sim, GameConfig.ShipAccelDelayMs + GameConfig.ShipAccelRampMs + 500, LeftHeld);   // well past the ramp
+        // 900 ms of hold covers about 392 px (350 ms at 1x, then 675 px-ms of ramp, then 100 ms at 2x), which
+        // leaves the ship about 65 px from the clamp. A longer hold would pin it there and the window would move 0.
+        Advance(sim, GameConfig.ShipAccelDelayMs + GameConfig.ShipAccelRampMs + 100, LeftHeld);
 
-        int moved = -Moved(sim, Five, LeftHeld);
+        double three = 3 * GameConfig.TimerTickMs;   // 46.875 ms: 3 ticks at 5 px x 2 = 30 px
+        int moved = -Moved(sim, three, LeftHeld);
 
-        Assert.InRange(moved, 45, 55);          // still 2x, not more
-        Assert.Equal(GameConfig.ShipAccelMaxMultiplier, 2.0);
+        Assert.InRange(moved, 25, 35);          // still 2x, not more
+        Assert.Equal(2.0, GameConfig.ShipAccelMaxMultiplier);
     }
 
     // --- Reset on release and reversal -------------------------------------------------------
