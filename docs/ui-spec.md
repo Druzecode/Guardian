@@ -138,7 +138,8 @@ Panel (165,125)–(625,455), 460×330.
 |---|---|---|---|
 | Logo "GUARDIAN" | C (395,165), letter-spacing 6 | Orbitron 34 | text + teal glow |
 | Rule | x 195–595, y=197 | – | teal 35% |
-| Avatar | 96×96 at (195,217), circular (`Textures/ui/avatar_192_round.png`, 192 px texture = 2× logical) | – | 2 px ring, outer box (192,214)–(293,315), `#4FE8E0` at 86% |
+| Avatar | 96×96 at (195,217), circular (`Textures/ui/avatar_192_round.png`, 192 px texture = 2× logical) | – | – |
+| Avatar ring | 102×102 at (192,214), draw the whole texture `Textures/ui/avatar_ring.png` (204 px, circular 2 px ring, `#4FE8E0` at 86% baked in) | – | – |
 | "CREDITS" label | L (315,233) | Mono 12 | dim |
 | Name "Druzecode" | L (315,259) | Orbitron 20 | text |
 | Repo URL `https://github.com/Druzecode/Guardian` | L (315,289), **plain text** | Mono 12 | `#4FE8E0` |
