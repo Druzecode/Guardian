@@ -255,8 +255,12 @@ public sealed class EffectsDirector : IDisposable
                     Dest = new Rectangle(r.X, r.Y, def.Width, def.Height), Color = color, Duration = f.DurationMs / 1000f });
                 break;
             case "cargoRim":
-                _flashes.Add(new Flash { Tex = _assets.Get(SpriteSet.Modern, "cargo_ship"), Src = new Rectangle(0, 0, 400 * s, 12 * s),
-                    Dest = new Rectangle(GameConfig.PlayfieldWidth / 2 - 200, GameConfig.CargoTopY, 400, 12), Color = color, Duration = f.DurationMs / 1000f });
+                // Top 12 rows of the cargo ship, in the same set (and so the same scale) as the ship is drawn in.
+                var cargoSet = classic ? SpriteSet.Classic : SpriteSet.Modern;
+                int cargoScale = Assets.Scale(cargoSet);
+                var cargo = CargoLayout.Dest(classic);
+                _flashes.Add(new Flash { Tex = _assets.Get(cargoSet, "cargo_ship"), Src = new Rectangle(0, 0, cargo.Width * cargoScale, 12 * cargoScale),
+                    Dest = new Rectangle(cargo.X, cargo.Y, cargo.Width, 12), Color = color, Duration = f.DurationMs / 1000f });
                 break;
         }
     }
