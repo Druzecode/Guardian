@@ -93,6 +93,18 @@ class Painter:
             layer = ImageChops.multiply(layer, clip)
         self._tint(layer, color)
 
+    def rects(self, boxes, color, clip=None, glow=0.0):
+        """Flat rectangles (x0, y0, x1, y1 in logical px) in one colour, with an optional soft bloom of radius `glow`."""
+        m = Image.new("L", self.size, 0)
+        d = ImageDraw.Draw(m)
+        for x0, y0, x1, y1 in boxes:
+            d.rectangle((x0 * self.k, y0 * self.k, x1 * self.k, y1 * self.k), fill=255)
+        if glow:
+            self._tint(m.filter(ImageFilter.GaussianBlur(glow * self.k)).point(lambda v: int(v * 0.7)), color)
+        if clip is not None:
+            m = ImageChops.multiply(m, clip)
+        self._tint(m, color)
+
     def glow(self, cx, cy, r, color, strength=0.8):
         """Baked soft radial glow (alpha falls off smoothly) centred on (cx, cy), radius r logical px."""
         s = max(2, int(r * 2 * self.k))
