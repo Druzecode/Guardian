@@ -264,25 +264,26 @@ public class ShipMovementTests
     public void Original_MovesFifteenPixelsPerShipTick_WithNoAcceleration()
     {
         var sim = Original();
-        Advance(sim, 1, LeftHeld);
+        Advance(sim, 1, LeftHeld);              // the press does not step in Original mode
 
-        int first = Moved(sim, 500, LeftHeld);  // ten 46.875 ms ticks
-        int second = Moved(sim, 500, LeftHeld);
+        int moved = Moved(sim, 1000, LeftHeld); // 21 whole ticks of 46.875 ms (984.4 ms)
 
-        Assert.Equal((-150, -150), (first, second));   // the same distance every second: no ramp
+        Assert.Equal(-315, moved);              // 21 x 15 px
         Assert.Equal(-15, -GameConfig.ShipStepPx);
-        Assert.Equal(GameConfig.ShipTickMs, 46.875, 3);
+        Assert.Equal(46.875, GameConfig.ShipTickMs, 3);
     }
 
     [Fact]
     public void Original_IsNotAffectedByHoldTime()
     {
         var sim = Original();
-        Advance(sim, 1, LeftHeld);
-        Advance(sim, 1000, LeftHeld);           // a long hold: still 15 px per tick
+        Advance(sim, 1, RightHeld);
+        Advance(sim, 1000, RightHeld);          // +315: leaves room to come back without the clamp
+        Advance(sim, 1, LeftHeld);              // reverse: no acceleration state carries over
 
-        int moved = Moved(sim, 500, LeftHeld);
+        Assert.Equal(-315, Moved(sim, 1000, LeftHeld));
 
-        Assert.Equal(-150, moved);
+        // Deep into the hold the rate is still 15 px per tick: 500 ms is 10 or 11 ticks, never ramped.
+        Assert.InRange(-Moved(sim, 500, LeftHeld), 150, 165);
     }
 }
