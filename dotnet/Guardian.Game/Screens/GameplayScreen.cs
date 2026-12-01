@@ -85,7 +85,8 @@ public sealed class GameplayScreen : Screen
     private void DrawWorld(Ui ui)
     {
         // Cargo ship: x = cx/2 - 200 (Guardian.cpp:235), all 70 rows.
-        ui.Sprite(_set, "cargo_ship", GameConfig.PlayfieldWidth / 2 - 200, GameConfig.CargoTopY, 400, 70, Color.White);
+        var cargo = CargoLayout.Dest(_set == SpriteSet.Classic);
+        ui.Sprite(_set, "cargo_ship", cargo.Width, cargo.Height, cargo, Color.White);
 
         foreach (var e in _sim.Enemies)
             ui.Sprite(_set, Ui.EnemySprite(e.Definition.Type), e.X, e.Y, e.Definition.Width, e.Definition.Height, Color.White);
