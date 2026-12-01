@@ -100,9 +100,9 @@ public sealed class GameplayScreen : Screen
         var ship = _sim.Ship;
         if (ship.IsAlive)
         {
-            bool blinkOff = ship.IsInvulnerable && (int)(_time * 16) % 2 == 0;   // ~8 Hz blink
+            // The invulnerability blink comes from effects.json (ShipRespawned.shipEffect); classic mode has none.
             ui.Sprite(_set, "ship", ship.Left, ship.Top, GameConfig.ShipWidth, GameConfig.ShipHeight,
-                blinkOff ? Color.White * 0.4f : Color.White);
+                Color.White * Services.Effects.ShipAlpha);
         }
     }
 }

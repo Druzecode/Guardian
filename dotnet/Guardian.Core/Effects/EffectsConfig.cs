@@ -99,6 +99,18 @@ public sealed class SoundRef
     public string Id { get; set; } = "";
     public float? Volume { get; set; }
     public float? PitchJitter { get; set; }
+
+    /// <summary>Don't play if any of these events was raised in the same simulation update (e.g. level-up vs extra-life).</summary>
+    public string[]? SkipIfSameTick { get; set; }
+}
+
+/// <summary>Ship visual effect, e.g. <c>invulnerable_blink</c>: alternates alpha between Alpha[0] and Alpha[1] at Hz for DurationMs.</summary>
+public sealed class ShipEffectDef
+{
+    public string Id { get; set; } = "";
+    public float DurationMs { get; set; }
+    public float Hz { get; set; } = 8f;
+    public float[] Alpha { get; set; } = [0.4f, 1f];
 }
 
 public sealed class HudReaction
@@ -125,6 +137,7 @@ public sealed class EventResponse
     public string? Frames { get; set; }
     public FlashDef? Flash { get; set; }
     public ShakeDef? Shake { get; set; }
+    public ShipEffectDef? ShipEffect { get; set; }
     public SoundRef? Sound { get; set; }
     public List<HudReaction>? Hud { get; set; }
     public string? Music { get; set; }

@@ -13,7 +13,7 @@ namespace Guardian.Game.Effects;
 /// shake and flashes; classic mode plays the original frames, with no shake, and a single sound voice.
 /// All positions here are WORLD coordinates (add <see cref="GameConfig.PlayfieldTopOffset"/> for the canvas).
 /// </summary>
-public sealed class EffectsDirector
+public sealed class EffectsDirector : IDisposable
 {
     private sealed class Flash { public Texture2D? Tex; public Rectangle Src, Dest; public Color Color; public float Age, Duration; }
     private sealed class Anim { public ClassicFramesDef Def = null!; public Vec2 Center; public float Age; }
@@ -42,6 +42,9 @@ public sealed class EffectsDirector
 
     private float _shipLeft = GameConfig.ShipLeft(0);
     private float _scorePop, _lifeLost, _lifeGain, _pipPulse;
+    private ShipEffectDef? _shipEffect;
+    private float _shipEffectAge;
+    private HashSet<string> _tickEvents = [];
     private string _banner = "", _bannerLine2 = "";
     private Color _bannerColor2 = Color.White;
     private float _bannerAge = float.MaxValue;
@@ -90,6 +93,17 @@ public sealed class EffectsDirector
     /// <summary>Lives icons tint: red flash after losing a life.</summary>
     public Color LifeTint => _lifeLost > 0 ? Color.Lerp(Color.White, new Color(255, 59, 48), Math.Clamp(_lifeLost / 0.3f, 0f, 1f)) : Color.White;
 
+    /// <summary>Ship alpha: blinks between the configured low and high values while the ship effect (invulnerable_blink) runs, else 1.</summary>
+    public float ShipAlpha
+    {
+        get
+        {
+            if (_shipEffect is null) return 1f;
+            bool high = (int)(_shipEffectAge * _shipEffect.Hz * 2f) % 2 == 1;
+            return _shipEffect.Alpha[high ? 1 : 0];
+        }
+    }
+
     /// <summary>Lives icon scale: pops after an extra life.</summary>
     public float LifePopScale => 1f + 0.25f * Math.Clamp(_lifeGain / 0.2f, 0f, 1f);
 
@@ -106,8 +120,11 @@ public sealed class EffectsDirector
     {
         _particles.Clear(); _flashes.Clear(); _anims.Clear(); _floats.Clear(); _scheduled.Clear(); _shake.Clear();
         _bannerAge = float.MaxValue;
+        _shipEffect = null;
         _audio.EnsureMusic();
     }
+
+    public void Dispose() => _audio.Dispose();
 
     /// <summary>Starts the looping music if it is not playing.</summary>
     public void EnsureMusic() => _audio.EnsureMusic();
@@ -115,7 +132,14 @@ public sealed class EffectsDirector
     public void Update(float dt, bool paused)
     {
         _audio.SetPaused(paused);
+        _audio.Update();
         if (paused) return;
+
+        if (_shipEffect is not null)
+        {
+            _shipEffectAge += dt;
+            if (_shipEffectAge * 1000f >= _shipEffect.DurationMs) _shipEffect = null;
+        }
 
         _particles.Update(dt);
         _shake.Update(dt);
@@ -146,6 +170,7 @@ public sealed class EffectsDirector
     public void Handle(IReadOnlyList<GameEvent> events, GameSimulation sim, bool classic)
     {
         if (!Enabled) return;
+        _tickEvents = [.. events.Select(x => x.GetType().Name)];   // for skipIfSameTick
         foreach (var e in events)
         {
             switch (e)
@@ -177,9 +202,11 @@ public sealed class EffectsDirector
             if (r.Flash is { } fl && !(ReduceEffects && _cfg.ReduceEffects is { ScreenFlash: false })) AddFlash(fl, e);
             if (r.Shake is { } sh && !(ReduceEffects && !_cfg.ReduceEffects.Shake)) _shake.Trigger(sh.AmplitudePx, sh.DurationMs);
             if (r.Hud is not null) foreach (var h in r.Hud) ApplyHud(h, e);
+            if (r.ShipEffect is { } se && se.Id == "invulnerable_blink") { _shipEffect = se; _shipEffectAge = 0; }
         }
 
-        if (r.Sound is { } snd) _audio.Play(snd.Id, snd.Volume, snd.PitchJitter, classic);
+        if (r.Sound is { } snd && !(snd.SkipIfSameTick?.Any(_tickEvents.Contains) ?? false))
+            _audio.Play(snd.Id, snd.Volume, snd.PitchJitter, classic);
         if (r.Music == "stop") _audio.StopAllMusic();
     }
 
@@ -228,7 +255,7 @@ public sealed class EffectsDirector
     {
         switch (h.Id)
         {
-            case "floating_score" when h.Text is not null:
+            case "floating_score" when h.Text is not null && !(e is EnemyMissed { Penalty: 0 }):   // no "-0" for free (invulnerable) misses
                 var pos = h.Anchor == "missLine" && e is EnemyMissed m
                     ? new Vec2(CenterOf(m.Type, m.X, m.Y).X, GameConfig.MissLineY - 12)
                     : AnchorFor("enemyCenter", e) ?? Vec2.Zero;

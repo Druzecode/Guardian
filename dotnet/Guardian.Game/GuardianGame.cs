@@ -48,6 +48,12 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
         _screens.Push(new TitleScreen(_services));
     }
 
+    protected override void UnloadContent()
+    {
+        _services?.Effects.Dispose();
+        base.UnloadContent();
+    }
+
     private void OnTextInput(object? sender, TextInputEventArgs e) => _services.Input.AddTyped(e.Character);
 
     protected override void Update(GameTime gameTime)
