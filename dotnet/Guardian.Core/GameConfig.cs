@@ -165,6 +165,43 @@ public static class GameConfig
     /// <summary>MOVE_LEFT / MOVE_RIGHT timer request: Guardian.cpp:288, :301.</summary>
     public const int ShipTimerMs = 35;
 
+    // --- Ship movement, modern (Precise mode only; Original keeps the constants above) ---
+
+    /// <summary>Precise mode: ship step per tick, 5 px. Finer than the original's 15 px so the motion is smoother.</summary>
+    public const int PreciseShipStepPx = 5;
+
+    /// <summary>Precise mode: timer request for one step. Rounds up to <see cref="TimerTickMs"/> (15.625 ms).</summary>
+    public const int PreciseShipTimerMs = 15;
+
+    /// <summary>Precise mode base speed: 5 px / 15.625 ms = 320 px/s, the same as the original's 15 px / 46.875 ms.</summary>
+    public static double PreciseShipSpeedPxPerSec => PreciseShipStepPx * 1000.0 / EffectiveTimerMs(PreciseShipTimerMs);
+
+    /// <summary>Precise mode: how long a direction must be held before the ship accelerates.</summary>
+    public const int ShipAccelDelayMs = 350;
+
+    /// <summary>Precise mode: time over which the speed multiplier ramps linearly from 1.0 to <see cref="ShipAccelMaxMultiplier"/>.</summary>
+    public const int ShipAccelRampMs = 450;
+
+    /// <summary>Precise mode: the speed multiplier while a direction is held, after the acceleration ramp.</summary>
+    public const double ShipAccelMaxMultiplier = 2.0;
+
+    /// <summary>Precise mode: left edge clamp (the original's reachable limit, Guardian.cpp:556).</summary>
+    public const int ShipMinLeft = 11;
+
+    /// <summary>Precise mode: right edge clamp (the original's reachable limit, Guardian.cpp:562).</summary>
+    public const int ShipMaxLeft = 701;
+
+    /// <summary>Precise mode: speed multiplier after holding a direction for <paramref name="holdMs"/>. 1.0 until the delay, then linear to the maximum over the ramp.</summary>
+    public static double PreciseShipSpeedMultiplier(double holdMs)
+    {
+        double t = Math.Clamp((holdMs - ShipAccelDelayMs) / ShipAccelRampMs, 0.0, 1.0);
+        return 1.0 + (ShipAccelMaxMultiplier - 1.0) * t;
+    }
+
+    /// <summary>Precise mode: clamps a sub-pixel ship offset so the left edge stays within <see cref="ShipMinLeft"/>..<see cref="ShipMaxLeft"/>.</summary>
+    public static double ClampPreciseShipMove(double move) =>
+        Math.Clamp(move, ShipMinLeft - ShipLeft(0), ShipMaxLeft - ShipLeft(0));
+
     /// <summary>Ship left edge before the move offset: cx/2 - 39: Player.cpp:34.</summary>
     public const int ShipCenterOffsetX = 39;
 

@@ -66,6 +66,8 @@ public sealed class GameSimulation
     // Timer accumulators (ms).
     private double _shipAcc, _shotAcc, _rockAcc, _spawnAcc, _cooldownAcc, _repeatAcc;
     private int _shipDir;
+    private double _shipX;   // Precise mode: exact ship offset in sub-pixels; Ship.Move is its rounded value
+    private double _holdMs;  // Precise mode: time the current direction has been held (acceleration timer)
     private bool _prevFire, _waiting, _repeating;
 
     /// <summary>Creates a new game (equivalent of NewGame: level 1, 3 lives, one rock spawned immediately).</summary>
@@ -112,6 +114,7 @@ public sealed class GameSimulation
         _paused = _gameOver = false;
         _shipAcc = _shotAcc = _rockAcc = _spawnAcc = _cooldownAcc = _repeatAcc = 0;
         _shipDir = 0;
+        _shipX = _holdMs = 0;
         _prevFire = _waiting = _repeating = false;
         SpawnEnemy();   // WM_CREATE / NewGame create one rock at once (Guardian.cpp:203, :702)
     }
@@ -141,13 +144,26 @@ public sealed class GameSimulation
     private void StepShip(double ms, InputState input)
     {
         int dir = input.Left == input.Right ? 0 : input.Left ? -1 : 1;
+        bool precise = Options.Collision == CollisionMode.PreciseAabb;
         if (dir != _shipDir)
         {
             _shipDir = dir;
             _shipAcc = 0;
-            return;                              // timer starts counting next update
+            _holdMs = 0;
+            // Precise: a press moves one step at once. Original: the timer starts counting next update.
+            if (precise && dir != 0 && _ship.IsAlive) MoveShipPrecise(dir * GameConfig.PreciseShipStepPx);
+            return;
         }
         if (dir == 0 || !_ship.IsAlive) return;
+
+        if (precise)
+        {
+            // Continuous: speed = base x acceleration multiplier, integrated in sub-pixels (see GameConfig.PreciseShipSpeedMultiplier).
+            _holdMs += ms;
+            double speed = GameConfig.PreciseShipSpeedPxPerSec * GameConfig.PreciseShipSpeedMultiplier(_holdMs);
+            MoveShipPrecise(dir * speed * ms / 1000.0);
+            return;
+        }
 
         _shipAcc += ms;
         double period = GameConfig.ShipTickMs;
@@ -157,6 +173,13 @@ public sealed class GameSimulation
             if (dir < 0 && GameConfig.CanShipMoveLeft(_ship.Move)) _ship.Move -= GameConfig.ShipStepPx;
             else if (dir > 0 && GameConfig.CanShipMoveRight(_ship.Move)) _ship.Move += GameConfig.ShipStepPx;
         }
+    }
+
+    /// <summary>Precise mode: moves the ship by a sub-pixel delta, clamped; the integer <see cref="Ship.Move"/> is rounded from it.</summary>
+    private void MoveShipPrecise(double delta)
+    {
+        _shipX = GameConfig.ClampPreciseShipMove(_shipX + delta);
+        _ship.Move = (int)Math.Round(_shipX);
     }
 
     // ===== 2. Fire ==============================================================
@@ -345,6 +368,7 @@ public sealed class GameSimulation
         _enemies.Clear();                                                   // Guardian.cpp:599
         _ship.IsAlive = false;
         _ship.Move = 0;
+        _shipX = _holdMs = 0;   // the acceleration multiplier resets on death
         _ship.RespawnRemaining = Options.RespawnDelaySeconds;
         _events.Add(new ShipHit(byMisses, _progress.Lives));
         if (_progress.IsGameOver)
@@ -409,6 +433,7 @@ public sealed class GameSimulation
             if (_ship.RespawnRemaining <= 0)
             {
                 _ship.IsAlive = true;
+                _holdMs = 0;   // and on respawn
                 _ship.RespawnRemaining = 0;
                 _ship.InvulnerableRemaining = Options.InvulnerabilitySeconds;
                 _events.Add(new ShipRespawned());

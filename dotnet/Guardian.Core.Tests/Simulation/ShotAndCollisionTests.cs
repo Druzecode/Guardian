@@ -26,7 +26,8 @@ public class ShotAndCollisionTests
     [Fact]
     public void Shot_SpawnsWhereTheShipIsNow()
     {
-        var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100));
+        // Original movement (15 px steps), so the move is exactly -180. Precise movement is covered by the ship tests.
+        var sim = new GameSimulation(new GameOptions { Collision = CollisionMode.Original }, new ScriptedRandom(SmallRollValue, 100));
         Advance(sim, 1, LeftHeld);
         Advance(sim, 562.5, LeftHeld);          // twelve steps: move -180
 
@@ -134,10 +135,18 @@ public class ShotAndCollisionTests
     {
         // Rock.cpp:163: the original refuses rocks whose bottom is at or below cy-155 (= 355). Precise mode does not.
         var sim = new GameSimulation(new GameOptions { Collision = mode }, new ScriptedRandom(SmallRollValue, 150));
+        // Hold left until the ship is at about -210, so the shot column is x ~179 (inside 150..200).
+        // Looping on the ship's position works for both speeds (Original 15 px steps, Precise 5 px with acceleration).
+        double elapsed = 1;
         Advance(sim, 1, LeftHeld);
-        Advance(sim, 656.25, LeftHeld);         // fourteen steps: move -210, so the shot column is x 179 (inside 150..200)
+        while (sim.Ship.Move > -210)
+        {
+            Advance(sim, 1, LeftHeld);
+            elapsed += 1;
+        }
         Advance(sim, 1);                        // release left
-        Advance(sim, 9029.25);                  // rock reaches y 310 (bottom 355) at t = 9687.5 ms
+        elapsed += 1;
+        Advance(sim, 9687.5 - elapsed);         // rock reaches y 310 (bottom 355) at t = 9687.5 ms
         Assert.Equal(310, sim.Enemies[0].Y);
 
         var events = new List<GameEvent>();
@@ -228,7 +237,8 @@ public class ShotAndCollisionTests
     [Fact]
     public void Ship_MovesFifteenPixelsPerShipTick()
     {
-        var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100));
+        // Original mode: the 15 px / 46.875 ms steps. Precise mode is 5 px / 15.625 ms with acceleration.
+        var sim = new GameSimulation(new GameOptions { Collision = CollisionMode.Original }, new ScriptedRandom(SmallRollValue, 100));
         Advance(sim, 1, LeftHeld);              // key goes down: the timer starts counting on the next update
         Advance(sim, 468.75, LeftHeld);         // ten 46.875 ms ticks
 
