@@ -9,10 +9,12 @@ namespace Guardian.Game;
 public enum Align { Left, Center, Right }
 
 /// <summary>
-/// Immediate-mode drawing in logical canvas coordinates (790x570, top-left origin), colours and layout from docs/ui-spec.md.
-/// Everything except <see cref="SetCanvas"/> must run between <see cref="Begin"/> and <see cref="End"/>.
+/// Immediate-mode drawing in logical coordinates (790x570, top-left origin), colours and layout from docs/ui-spec.md.
+/// Shapes and sprites are converted to window pixels, and text is drawn at window resolution (fonts are sized by
+/// <see cref="UiFonts.Scale"/>) in a final pass at the end of each <see cref="Begin"/>/<see cref="End"/> block, so it
+/// stays crisp at any window size. Text is drawn on top of the shapes in its block.
 /// </summary>
-public sealed class Ui(SpriteBatch batch, Assets assets)
+public sealed class Ui(SpriteBatch batch, Assets assets, UiFonts fonts)
 {
     public static readonly Color Ink = new(232, 244, 255);
     public static readonly Color Dim = new(127, 147, 181);
@@ -27,10 +29,19 @@ public sealed class Ui(SpriteBatch batch, Assets assets)
     private static readonly Color PanelFill = new(6, 10, 26);
     private static readonly (int X, int Y)[] Halo = [(-2, 0), (2, 0), (0, -2), (0, 2), (-2, -2), (2, 2), (-2, 2), (2, -2)];
 
-    private Matrix _canvas = Matrix.Identity;
+    private Matrix _canvas = Matrix.Identity;   // logical -> window
+    private Matrix _current = Matrix.Identity;  // offset * canvas for the open block
+    private readonly List<(SpriteFontBase Font, string Text, Vector2 Pos, Color Color)> _text = [];
 
-    /// <summary>Logical-to-window transform, set by the game every frame.</summary>
-    public void SetCanvas(Matrix canvas) => _canvas = canvas;
+    /// <summary>Logical-to-window transform, set by the game every frame. Also sizes the fonts.</summary>
+    public void SetCanvas(Matrix canvas)
+    {
+        _canvas = canvas;
+        fonts.Scale = Scale;
+    }
+
+    /// <summary>Window pixels per logical pixel.</summary>
+    public float Scale => _canvas.M11;
 
     /// <summary>The underlying batch and canvas transform, for code (effects) that draws with its own blend states.</summary>
     public SpriteBatch Batch => batch;
@@ -50,16 +61,48 @@ public sealed class Ui(SpriteBatch batch, Assets assets)
         _ => "enemy_rock_small",
     };
 
+    /// <summary>Opens a block. <paramref name="offset"/> is a logical-space translation (e.g. the playfield offset or screen shake).</summary>
     public void Begin(SpriteSet set, Matrix? offset = null)
+    {
+        _current = (offset ?? Matrix.Identity) * _canvas;
+        _text.Clear();
+        var sampler = set == SpriteSet.Modern ? SamplerState.LinearClamp : SamplerState.PointClamp;
+        batch.Begin(samplerState: sampler, blendState: BlendState.NonPremultiplied);
+    }
+
+    /// <summary>Closes a block and draws its text on top at window resolution.</summary>
+    public void End()
+    {
+        batch.End();
+        if (_text.Count == 0) return;
+        batch.Begin(samplerState: SamplerState.LinearClamp, blendState: BlendState.NonPremultiplied);
+        foreach (var t in _text) t.Font.DrawText(batch, t.Text, t.Pos, t.Color);
+        batch.End();
+        _text.Clear();
+    }
+
+    /// <summary>
+    /// Like <see cref="Begin"/>, but everything (including text) is scaled by the canvas matrix. For code that
+    /// draws in logical units with fonts from <see cref="UiFonts.LogicalMono"/>; text drawn this way is bitmap-scaled.
+    /// </summary>
+    public void BeginLogical(SpriteSet set, Matrix? offset = null)
     {
         var sampler = set == SpriteSet.Modern ? SamplerState.LinearClamp : SamplerState.PointClamp;
         batch.Begin(samplerState: sampler, blendState: BlendState.NonPremultiplied,
             transformMatrix: (offset ?? Matrix.Identity) * _canvas);
     }
 
-    public void End() => batch.End();
+    private Vector2 ToWindow(float x, float y) => Vector2.Transform(new Vector2(x, y), _current);
 
-    public void Fill(Rectangle r, Color c) => batch.Draw(assets.Pixel, r, c);
+    private Rectangle ToWindow(Rectangle r)
+    {
+        var a = ToWindow(r.X, r.Y);
+        var b = ToWindow(r.Right, r.Bottom);
+        int x = (int)MathF.Round(a.X), y = (int)MathF.Round(a.Y);
+        return new Rectangle(x, y, Math.Max(1, (int)MathF.Round(b.X) - x), Math.Max(1, (int)MathF.Round(b.Y) - y));
+    }
+
+    public void Fill(Rectangle r, Color c) => batch.Draw(assets.Pixel, ToWindow(r), c);
 
     public void Border(Rectangle r, Color c)
     {
@@ -102,38 +145,54 @@ public sealed class Ui(SpriteBatch batch, Assets assets)
         }
     }
 
+    /// <summary>Width of <paramref name="s"/> in logical pixels.</summary>
+    public float Width(SpriteFontBase font, string s) => font.MeasureString(s).X / Scale;
+
+    /// <summary>Shortens <paramref name="s"/> with "..." so it is at most <paramref name="maxLogicalWidth"/> wide.</summary>
+    public string Clip(SpriteFontBase font, string s, float maxLogicalWidth)
+    {
+        if (Width(font, s) <= maxLogicalWidth) return s;
+        string t = s;
+        while (t.Length > 0 && Width(font, t + "...") > maxLogicalWidth) t = t[..^1];
+        return t + "...";
+    }
+
     /// <summary>Text with its vertical centre on y (the spec's anchor convention).</summary>
     public void Text(SpriteFontBase font, string s, float x, float y, Color c, Align align = Align.Left)
     {
+        Vector2 p = ToWindow(x, y);
         Vector2 size = font.MeasureString(s);
         float left = align switch
         {
-            Align.Center => x - size.X / 2f,
-            Align.Right => x - size.X,
-            _ => x,
+            Align.Center => p.X - size.X / 2f,
+            Align.Right => p.X - size.X,
+            _ => p.X,
         };
-        font.DrawText(batch, s, new Vector2(left, y - size.Y / 2f), c);
+        _text.Add((font, s, new Vector2(left, p.Y - size.Y / 2f), c));
     }
 
     /// <summary>Centred text with extra space between glyphs and an optional glow colour drawn behind it.</summary>
     public void Spaced(SpriteFontBase font, string s, float cx, float cy, float spacing, Color c, Color? glow = null)
     {
-        float total = spacing * Math.Max(0, s.Length - 1);
+        Vector2 p = ToWindow(cx, cy);
+        float sp = spacing * Scale;
+        float total = sp * Math.Max(0, s.Length - 1);
         foreach (char ch in s) total += font.MeasureString(ch.ToString()).X;
-        float left = cx - total / 2f;
+        float left = p.X - total / 2f;
         if (glow is Color g)
-            foreach (var (dx, dy) in Halo) DrawSpaced(font, s, left + dx, cy + dy, spacing, g);
-        DrawSpaced(font, s, left, cy, spacing, c);
+            foreach (var (dx, dy) in Halo) AddSpaced(font, s, left + dx * Scale, p.Y + dy * Scale, sp, g);
+        AddSpaced(font, s, left, p.Y, sp, c);
     }
 
-    private void DrawSpaced(SpriteFontBase font, string s, float left, float cy, float spacing, Color c)
+    private void AddSpaced(SpriteFontBase font, string s, float left, float cyWindow, float spacingWindow, Color c)
     {
         float x = left;
         foreach (char ch in s)
         {
             string one = ch.ToString();
-            Text(font, one, x, cy, c);
-            x += font.MeasureString(one).X + spacing;
+            var size = font.MeasureString(one);
+            _text.Add((font, one, new Vector2(x, cyWindow - size.Y / 2f), c));
+            x += size.X + spacingWindow;
         }
     }
 
@@ -141,7 +200,7 @@ public sealed class Ui(SpriteBatch batch, Assets assets)
     public void Sprite(SpriteSet set, string name, int w, int h, Rectangle dest, Color c)
     {
         int s = Assets.Scale(set);
-        batch.Draw(assets.Get(set, name), dest, new Rectangle(0, 0, w * s, h * s), c);
+        batch.Draw(assets.Get(set, name), ToWindow(dest), new Rectangle(0, 0, w * s, h * s), c);
     }
 
     public void Sprite(SpriteSet set, string name, int x, int y, int w, int h, Color c) =>
@@ -149,5 +208,9 @@ public sealed class Ui(SpriteBatch batch, Assets assets)
 
     /// <summary>Whole texture scaled into <paramref name="dest"/> (for art that is not cropped to a logical size).</summary>
     public void Image(SpriteSet set, string name, Rectangle dest, Color c) =>
-        batch.Draw(assets.Get(set, name), dest, c);
+        batch.Draw(assets.Get(set, name), ToWindow(dest), c);
+
+    /// <summary>Whole UI texture (e.g. the About avatar) scaled into <paramref name="dest"/>.</summary>
+    public void Texture(Microsoft.Xna.Framework.Graphics.Texture2D texture, Rectangle dest, Color c) =>
+        batch.Draw(texture, ToWindow(dest), c);
 }

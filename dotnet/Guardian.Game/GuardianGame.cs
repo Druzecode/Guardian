@@ -34,13 +34,14 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         var assets = new Assets(GraphicsDevice);
-        _ui = new Ui(_spriteBatch, assets);
+        var fonts = new UiFonts();
+        _ui = new Ui(_spriteBatch, assets, fonts);
 
         // scores.json lives next to the exe; the original scores.xml is imported once if the JSON is missing.
         string scoresPath = Path.Combine(AppContext.BaseDirectory, "scores.json");
         string legacyPath = Path.Combine(AppContext.BaseDirectory, "scores.xml");
         var effects = new Effects.EffectsDirector(GraphicsDevice, assets, Path.Combine(AppContext.BaseDirectory, "Content"));
-        _services = new GameServices(assets, new UiFonts(), JsonHighScoreTable.Load(scoresPath, legacyPath),
+        _services = new GameServices(assets, fonts,JsonHighScoreTable.Load(scoresPath, legacyPath),
             PilotSettings.Load(), effects, Exit);
 
         Window.TextInput += OnTextInput;

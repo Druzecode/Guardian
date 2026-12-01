@@ -77,7 +77,8 @@ public sealed class GameplayScreen : Screen
         Services.Effects.DrawWorld(ui.Batch, world * ui.Canvas, sampler, _sim);
 
         ui.Begin(_set);
-        DrawHud(ui);
+        Hud.Draw(ui, Services.Fonts, Services.Effects, _sim, _pilot);
+        Services.Effects.DrawHud(ui, Services.Fonts);   // floating score text and level banner
         ui.End();
     }
 
@@ -99,28 +100,5 @@ public sealed class GameplayScreen : Screen
             ui.Sprite(_set, "ship", ship.Left, ship.Top, GameConfig.ShipWidth, GameConfig.ShipHeight,
                 Color.White * Services.Effects.ShipAlpha);
         }
-    }
-
-    private void DrawHud(Ui ui)
-    {
-        var p = _sim.Progress;
-        var mono18 = Services.Fonts.Mono(18);
-        const int centreY = 16;
-        ui.Fill(new Rectangle(0, 0, GameConfig.ScreenWidth, GameConfig.PlayfieldTopOffset), Ui.A(new Color(6, 10, 26), 0.7f));
-
-        var fx = Services.Effects;
-        string score = $"SCORE {p.Score,6}";
-        float pop = fx.ScorePopScale;
-        var scoreSize = mono18.MeasureString(score);
-        mono18.DrawText(ui.Batch, score, new Vector2(16, centreY - scoreSize.Y * pop / 2f), Ui.Ink, scale: new Vector2(pop, pop));
-        ui.Text(mono18, $"LEVEL {p.Level,2}{(p.Level >= GameConfig.MaxLevel ? " MAX" : "")}", 220, centreY, Ui.Ink);
-        ui.Text(mono18, "LIVES", 380, centreY, Ui.Dim);
-        for (int i = 0; i < Math.Min(p.Lives, 7); i++)
-        {
-            int size = (int)(28 * fx.LifePopScale);
-            ui.Image(SpriteSet.Modern, "hud_ship_icon", new Rectangle(450 + i * 32 + (28 - size) / 2, 16 + (28 - size) / 2, size, size), fx.LifeTint);
-        }
-        ui.Text(mono18, $"ACC {(_sim.ShotsFired == 0 ? "--" : _sim.Accuracy + "%")}", 690, centreY, Ui.Ink);
-        fx.DrawHud(ui.Batch, mono18, Services.Fonts.Display(40));   // floating score text, level banner
     }
 }

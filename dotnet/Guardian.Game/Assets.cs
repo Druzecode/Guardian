@@ -13,6 +13,7 @@ public enum SpriteSet { Modern, Classic }
 public sealed class Assets
 {
     private readonly Dictionary<(SpriteSet, string), Texture2D> _textures = [];
+    private readonly Dictionary<string, Texture2D> _uiTextures = [];
 
     public Texture2D Pixel { get; }
 
@@ -31,7 +32,20 @@ public sealed class Assets
                 _textures[(set, Path.GetFileNameWithoutExtension(file))] = Texture2D.FromStream(device, stream);
             }
         }
+
+        string uiDir = Path.Combine(AppContext.BaseDirectory, "Content", "Textures", "ui");
+        if (Directory.Exists(uiDir))
+        {
+            foreach (string file in Directory.EnumerateFiles(uiDir, "*.png"))
+            {
+                using var stream = File.OpenRead(file);
+                _uiTextures[Path.GetFileNameWithoutExtension(file)] = Texture2D.FromStream(device, stream);
+            }
+        }
     }
+
+    /// <summary>UI texture from Content/Textures/ui (e.g. "avatar_192_round"), or null when it is not shipped.</summary>
+    public Texture2D? UiTexture(string name) => _uiTextures.TryGetValue(name, out var t) ? t : null;
 
     /// <summary>Texture by name (e.g. "ship"); falls back to the other set if missing.</summary>
     public Texture2D Get(SpriteSet set, string name) =>

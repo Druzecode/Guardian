@@ -65,10 +65,16 @@ public sealed class HighScoresScreen(GameServices services, int freshPlace = 0) 
             else
             {
                 ui.Text(mono22, (i + 1).ToString(), 185, cy, i == 0 ? Ui.Gold : Ui.Ink);
-                ui.Text(mono22, entry.Name, 265, cy, fresh ? Ui.Glow : Ui.Ink);
+                // The name runs from x=265 up to the measured score column (right edge 605, 20 px gap),
+                // minus the "NEW" tag for the fresh row. Legacy names can be long.
+                string score = Ui.Thousands(entry.Score);
+                float tagWidth = fresh ? 14 + ui.Width(mono12, "NEW") : 0;
+                float maxName = 605 - ui.Width(mono22, score) - 20 - 265 - tagWidth;
+                string name = ui.Clip(mono22, entry.Name, maxName);
+                ui.Text(mono22, name, 265, cy, fresh ? Ui.Glow : Ui.Ink);
                 if (fresh)
-                    ui.Text(mono12, "NEW", 265 + mono22.MeasureString(entry.Name).X + 14, cy, Ui.Glow);
-                ui.Text(mono22, Ui.Thousands(entry.Score), 605, cy, fresh ? Ui.Glow : Ui.Ink, Align.Right);
+                    ui.Text(mono12, "NEW", 265 + ui.Width(mono22, name) + 14, cy, Ui.Glow);
+                ui.Text(mono22, score, 605, cy, fresh ? Ui.Glow : Ui.Ink, Align.Right);
             }
 
             ui.Rule(175, 615, cy + 20, Ui.A(Ui.Teal, 0.14f));
