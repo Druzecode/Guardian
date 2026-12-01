@@ -39,6 +39,9 @@ FX = {"fx_glow": (128, 128), "fx_ring": (128, 128), "fx_smoke": (64, 64), "fx_sp
       "fx_debris_c": (16, 24)}
 
 
+# Proposed ship redesign (D14, art-direction.md 2.5): ship keeps the 150x150 bitmap (74x74 draw), cargo is 790x70 logical.
+PROPOSED = {"ship": (150, 150), "cargo_ship": (1580, 140)}
+
 UI = {"avatar_192": (192, 192), "avatar_192_round": (192, 192), "avatar_ring": (204, 204)}   # ui-spec.md section 7
 
 
@@ -63,6 +66,8 @@ def check():
     expect("hud_ship_icon", png_size(MODERN_DIR, "hud_ship_icon"), HUD_ICON)
     for name, size in FX.items():
         expect(name, png_size(FX_DIR, name), size)
+    for name, size in PROPOSED.items():
+        expect(f"proposed/{name}", png_size(os.path.join(os.path.dirname(FX_DIR), "proposed"), name), size)
     for name, size in UI.items():
         expect(name, png_size(os.path.join(os.path.dirname(FX_DIR), "ui"), name), size)
     return errors
