@@ -21,9 +21,10 @@ Ship respawn and invulnerability countdowns run first (step 0), so a hit raised 
 `AddScore` level-ups are applied immediately and raise `LevelReached`/`ExtraLife`/`RockSpeedUp`; the spawn and rock-move periods change for the next firing. The original's "re-arm resets the timer phase" is dropped.
 
 ## Preserved from the original
-Enemy table and roll rules; point values; miss penalty 2x; 3 misses = a life (counter resets on any life loss); level = `Score/500+1` capped at 12 as a high-water mark; extra life at levels 4, 8, 12; spawn interval 3000 down to 500; rock speed steps; ship step 15 px and clamps; shot 20 px/tick, cooldown 300 ms, repeat 400 ms; split into two halves drifting diagonally; negative scores allowed; game over after the last life.
+Enemy table and roll rules; point values; miss penalty 2x; 3 misses = a life (counter resets on any life loss); level capped at 12 as a high-water mark; extra life at levels 4, 8, 12; spawn interval 3000 down to 500; rock speed steps; ship step 15 px and clamps; shot 20 px/tick, cooldown 300 ms, repeat 400 ms; split into two halves drifting diagonally; negative scores allowed; game over after the last life.
 
 ## Deliberately changed
+- **Level every 250 points (original 500, `Player.cpp:73`)**, so levels come twice as fast. Level L is reached at `(L-1) * 250`; the cap of 12 and the high-water mark are unchanged.
 - **Pause freezes everything**, including shots, ship movement and invulnerability (original: shots and the ship kept moving).
 - **Enemies that leave the side are removed** (`EnemyLeftField`, no penalty). Aliens move left to right only, and leave on the right.
 - **Ship hit does not block.** The ship is hidden for 1.2 s then respawns invulnerable for 1.5 s; the game keeps running. All enemies are cleared at the hit, as in the original (`Guardian.cpp:599`); collisions and misses are ignored while the ship is dead or invulnerable.

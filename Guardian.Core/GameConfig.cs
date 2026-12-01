@@ -79,7 +79,10 @@ public static class GameConfig
     public const int MissPenaltyMultiplier = 2;
 
     // --- Levels ---------------------------------------------------------------
-    /// <summary>Player.cpp:73 (Score / 500 + 1).</summary>
+    /// <summary>
+    /// Points per level: 250 (deliberately changed; the original is 500, Player.cpp:73 "Score / 500 + 1").
+    /// Level L is reached at score (L - 1) * PointsPerLevel.
+    /// </summary>
     public const int PointsPerLevel = 250;
 
     /// <summary>Player.cpp:74-75.</summary>

@@ -46,7 +46,7 @@ public class SpawnAndMovementTests
     public void Spawn_LevelTwoCanRollAComet_AndIntervalDropsTo2750()
     {
         var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100, CometRollValue, 200));
-        sim.Progress.AddScore(500);             // level 2
+        sim.Progress.AddScore(GameConfig.PointsPerLevel);   // level 2
 
         Advance(sim, 2749);
         Assert.Single(sim.Enemies);
@@ -62,7 +62,7 @@ public class SpawnAndMovementTests
     {
         var random = new ScriptedRandom(SmallRollValue, 100, AlienRollValue);
         var sim = new GameSimulation(new GameOptions(), random);
-        sim.Progress.AddScore(1500);            // level 4: interval 2250 ms
+        sim.Progress.AddScore(3 * GameConfig.PointsPerLevel);   // level 4: interval 2250 ms
 
         Advance(sim, 2249);
         Assert.Single(sim.Enemies);
@@ -90,7 +90,7 @@ public class SpawnAndMovementTests
     public void Comet_FallsTwoPixelsPerTickAtLevelTwo()
     {
         var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100, CometRollValue, 200));
-        sim.Progress.AddScore(500);
+        sim.Progress.AddScore(GameConfig.PointsPerLevel);
         Advance(sim, 3000);                     // the comet spawns at the end of this update
         var comet = sim.Enemies.Single(e => e.Definition.Type == EnemyType.Comet);
         Assert.Equal(0, comet.Y);
@@ -104,7 +104,7 @@ public class SpawnAndMovementTests
     public void RockStep_IncreasesToTwoPixelsAtLevelThree()
     {
         var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100));
-        sim.Progress.AddScore(1000);            // level 3: 2 px per 31.25 ms
+        sim.Progress.AddScore(2 * GameConfig.PointsPerLevel);   // level 3: 2 px per 31.25 ms
 
         Advance(sim, 312.5);
 
@@ -115,7 +115,7 @@ public class SpawnAndMovementTests
     public void Alien_MovesLeftToRightAtItsStep_AndNeverDescends()
     {
         var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100, AlienRollValue));
-        sim.Progress.AddScore(1500);            // level 4: alien step = 2 + 1 = 3 px per tick
+        sim.Progress.AddScore(3 * GameConfig.PointsPerLevel);   // level 4: alien step = 2 + 1 = 3 px per tick
         Advance(sim, 2250);
         var alien = sim.Enemies.Single(e => e.Definition.Type == EnemyType.Alien);
 
@@ -128,7 +128,7 @@ public class SpawnAndMovementTests
     public void Alien_LeavingTheRightEdge_IsRemovedWithoutAPenalty()
     {
         var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100, AlienRollValue));
-        sim.Progress.AddScore(1500);
+        sim.Progress.AddScore(3 * GameConfig.PointsPerLevel);
         Advance(sim, 2250);
         var alien = sim.Enemies.Single(e => e.Definition.Type == EnemyType.Alien);
 

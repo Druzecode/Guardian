@@ -2,6 +2,9 @@ namespace Guardian.Core.Tests;
 
 public class PlayerProgressTests
 {
+    // Score thresholds are written in PointsPerLevel units so they track the constant (level L is reached at (L-1) * PointsPerLevel).
+    private const int P = GameConfig.PointsPerLevel;
+
     [Fact]
     public void StartsAtLevel1WithThreeLives()
     {
@@ -13,12 +16,12 @@ public class PlayerProgressTests
     public void Level_IsAHighWaterMark_NoSecondLevelUpAfterScoreDropsAndRecovers()
     {
         var p = new PlayerProgress();
-        var ups = p.AddScore(1000);                      // level 3: speed-up, no extra life
+        var ups = p.AddScore(2 * P);                     // level 3: speed-up, no extra life
         Assert.Equal([new LevelUp(2, false, false), new LevelUp(3, false, true)], ups);
 
-        Assert.Empty(p.AddScore(-600));                  // score 400: level stays 3
+        Assert.Empty(p.AddScore(-P));                    // score P: level stays 3
         Assert.Equal(3, p.Level);
-        Assert.Empty(p.AddScore(600));                   // back to 1000: no second level-up
+        Assert.Empty(p.AddScore(P));                     // back to 2P: no second level-up
         Assert.Equal((3, 3), (p.Level, p.Lives));
     }
 
@@ -26,16 +29,16 @@ public class PlayerProgressTests
     public void MultiLevelJump_AppliesEveryCrossedLevelsEffects()
     {
         var p = new PlayerProgress();
-        p.AddScore(1500);                                // level 4 (+1 life)
+        p.AddScore(3 * P);                               // level 4 (+1 life)
         Assert.Equal((4, 4), (p.Level, p.Lives));
 
-        var ups = p.AddScore(2000);                      // 3500: crosses 5, 6, 7, 8
+        var ups = p.AddScore(4 * P);                     // now level 8: crosses 5, 6, 7, 8
         Assert.Equal([5, 6, 7, 8], ups.Select(u => u.NewLevel));
         Assert.Equal([6], ups.Where(u => u.RockSpeedUp).Select(u => u.NewLevel));   // speed-up at 6
         Assert.Equal([8], ups.Where(u => u.ExtraLife).Select(u => u.NewLevel));      // life at 8
         Assert.Equal((8, 5), (p.Level, p.Lives));
 
-        ups = p.AddScore(2000);                          // 5500: crosses 9, 10, 11, 12
+        ups = p.AddScore(4 * P);                         // now level 12: crosses 9, 10, 11, 12
         Assert.Equal([9, 12], ups.Where(u => u.RockSpeedUp).Select(u => u.NewLevel));
         Assert.Equal([12], ups.Where(u => u.ExtraLife).Select(u => u.NewLevel));
         Assert.Equal((12, 6), (p.Level, p.Lives));
@@ -46,8 +49,8 @@ public class PlayerProgressTests
     public void ExtraLife_OnlyOnceAtEachExtraLifeLevel()
     {
         var p = new PlayerProgress();
-        p.AddScore(1500);
-        p.AddScore(-500); p.AddScore(500);               // drop and recover: nothing
+        p.AddScore(3 * P);                               // level 4
+        p.AddScore(-P); p.AddScore(P);                   // drop and recover: nothing
         Assert.Equal(4, p.Lives);
     }
 

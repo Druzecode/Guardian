@@ -117,7 +117,7 @@ public class GameFlowTests
     public void LevelUp_ShortensTheSpawnInterval_ForTheNextSpawn()
     {
         var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100, SmallRollValue, 200));
-        sim.Progress.AddScore(500);             // level 2: spawn interval 2750 instead of 3000
+        sim.Progress.AddScore(GameConfig.PointsPerLevel);   // level 2: spawn interval 2750 instead of 3000
 
         Advance(sim, 2750);
 
