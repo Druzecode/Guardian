@@ -101,14 +101,16 @@ public sealed class EffectsDirector
         if (sim.Ship.IsAlive) _shipLeft = sim.Ship.Left;
     }
 
-    /// <summary>Call when a new game starts: clears effects and (re)starts music.</summary>
+    /// <summary>Call when a new game starts: clears effects and makes sure the music is playing (it is not restarted if it already is).</summary>
     public void OnNewGame()
     {
         _particles.Clear(); _flashes.Clear(); _anims.Clear(); _floats.Clear(); _scheduled.Clear(); _shake.Clear();
         _bannerAge = float.MaxValue;
-        _audio.StopAllMusic();
-        _audio.StartMusic("NewGame");
+        _audio.EnsureMusic();
     }
+
+    /// <summary>Starts the looping music if it is not playing.</summary>
+    public void EnsureMusic() => _audio.EnsureMusic();
 
     public void Update(float dt, bool paused)
     {

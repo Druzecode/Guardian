@@ -75,6 +75,14 @@ public sealed class AudioPlayer
                 Safe(() => { m.Stop(); m.Play(); });
     }
 
+    /// <summary>Starts startOn="NewGame" music that is not already playing.</summary>
+    public void EnsureMusic()
+    {
+        foreach (var (id, def) in _config.Sounds)
+            if (def.IsMusic && def.StartOn == "NewGame" && _music.TryGetValue(id, out var m))
+                Safe(() => { if (m.State != SoundState.Playing) m.Play(); });
+    }
+
     /// <summary>Stops music whose <c>stopOn</c> matches the trigger.</summary>
     public void StopMusic(string trigger)
     {
