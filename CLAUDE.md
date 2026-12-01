@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Layout:** the original C++ game lives in `Original/`; the .NET port is at the repo root (`Guardian.sln`, `Guardian.Core/`, `Guardian.Core.Tests/`, `Guardian.Game/`). C++ `file:line` citations in code and docs refer to `Original/`.
+
 ## What this is
 
 Guardian is a 2001 student project (CST 238 final project): a Win32 game where the player moves a ship along the bottom of the screen and shoots falling rocks, comets and aliens before they reach a cargo ship. It is written in pre-standard C++ against the raw Win32 API (GDI, no MFC) and was built with **Visual C++ 6.0** (`Guardian.dsw` / `Guardian.dsp`). It has no tests, no linter, no build scripts and no README.
@@ -9,8 +11,8 @@ Guardian is a 2001 student project (CST 238 final project): a Win32 game where t
 ## Building and running
 
 - The only checked-in build definition is the VC6 project, `Guardian.dsp` (open `Guardian.dsw` in VC6, or let a modern Visual Studio upgrade it). Modern MSBuild can't open it directly, and no `.vcxproj` exists yet.
-- **Quick build:** run `build.bat [x86|x64]` (default x64) from the repo root. It finds Visual Studio via `vswhere` (or set `VCVARSALL`), writes `bin\<arch>\Guardian.exe` plus the runtime files, and puts objects in `obj\<arch>\`. Both dirs are git-ignored. Run the exe from inside its `bin\<arch>` folder. An existing `bin\<arch>\scores.xml` is kept across rebuilds. The manual commands it wraps are below.
-- **Verified build (2026-11-30, VS 18 Community, MSVC 14.52, Windows SDK 10.0.26100):** compiles, links and runs as a 32-bit exe with the command below. It needs the "Desktop development with C++" workload and a Windows SDK (which supplies `htmlhelp.lib`). Run from a `vcvars32.bat` environment, in the repo root:
+- **Quick build:** run `build.bat [x86|x64]` (default x64) from `Original/`. It finds Visual Studio via `vswhere` (or set `VCVARSALL`), writes `bin\<arch>\Guardian.exe` plus the runtime files, and puts objects in `obj\<arch>\`. Both dirs are git-ignored. Run the exe from inside its `bin\<arch>` folder. An existing `bin\<arch>\scores.xml` is kept across rebuilds. The manual commands it wraps are below.
+- **Verified build (2026-11-30, VS 18 Community, MSVC 14.52, Windows SDK 10.0.26100):** compiles, links and runs as a 32-bit exe with the command below. It needs the "Desktop development with C++" workload and a Windows SDK (which supplies `htmlhelp.lib`). Run from a `vcvars32.bat` environment, in `Original/`:
   ```
   mkdir out
   rc /nologo /d _MBCS /fo out\Script1.res Script1.rc
@@ -21,7 +23,7 @@ Guardian is a 2001 student project (CST 238 final project): a Win32 game where t
 - Source changes made for modern MSVC: `HighScores.cpp` uses `<fstream>` / `using namespace std`; the dialog procs are `INT_PTR CALLBACK (HWND, UINT, WPARAM, LPARAM)`; `TimerProc` takes `UINT_PTR`; MCI calls cast to `DWORD_PTR`; the `Globals.h` include guard is fixed; `Script1.rc` includes `winres.h` instead of the MFC-only `afxres.h`; the Release config in `Guardian.dsp` links `htmlhelp.lib comctl32.lib winmm.lib`.
 - `ios::nocreate` has no standard equivalent, so `HighScores::SaveScore` first probes for `scores.xml` and returns without writing if it is missing, preserving the old behavior.
 - Link dependencies are `htmlhelp.lib comctl32.lib winmm.lib`, plus the usual Win32 libs. `htmlhelp.h` is vendored in the repo, but `htmlhelp.lib` is not (it ships with the HTML Help Workshop / Windows SDK).
-- `Game/` holds a prebuilt `Guardian.exe` with `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. Every runtime file is opened by relative path from the **current working directory**: `Guardian Music.wav` (MCI looped music), `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. `Game/` does **not** contain `Guardian Music.wav`; it exists only in the repo root, so copy it into `Game/` for music to play (or run from the root, which has copies of all of them). Bitmaps are compiled into the exe through `Script1.rc`.
+- `Original/Game/` holds a prebuilt `Guardian.exe` with `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. Every runtime file is opened by relative path from the **current working directory**: `Guardian Music.wav` (MCI looped music), `Shot.wav`, `Hit.WAV`, `scores.xml` and `GuardianHelp.chm`. `Original/Game/` does **not** contain `Guardian Music.wav`; it exists only in `Original/`, so copy it into `Game/` for music to play (or run from `Original/`, which has copies of all of them). Bitmaps are compiled into the exe through `Script1.rc`. `build.bat` writes `Original/bin/<arch>/` and `Original/obj/<arch>/` (both git-ignored).
 - `Guardian.ncb`, `Guardian.opt`, `Guardian.plg` and `Script1.aps` are VC6 IDE artifacts, not source.
 
 ## Architecture
@@ -43,3 +45,27 @@ Key structure:
 - The rock list is cleared by explicitly calling the destructor, `GameRocks.~Rocks()`, on the global.
 - `WM_KEYUP` and `WM_COMMAND` in `WndProc` fall through into the next `case`, because `return 0` / `break` are missing or misplaced.
 - `ID_FILE_EXIT` sends `WM_DESTROY` directly instead of calling `DestroyWindow`.
+
+## .NET port (repo root)
+
+A C# / MonoGame DesktopGL (net10.0) port of the game. The C++ original (now in `Original/`, sections above) is untouched.
+
+**Layout** (`Guardian.sln` at the repo root):
+- `Guardian.Core`: no MonoGame reference. `GameConfig` (original constants with `file:line` citations), `EnemyCatalog`, `OriginalCollision`, `PlayerProgress`, `Simulation/` (`GameSimulation`, entities, `GameEvent` records, `IHighScoreTable`/JSON scores + `scores.xml` import), `Effects/` (effects.json models, particles, shake).
+- `Guardian.Game`: the MonoGame app. `Screens/` is a screen stack (title, gameplay, pause and game-over overlays, high scores, name entry, about, how to play). `Effects/` has `EffectsDirector` (events -> particles, shake, HUD reactions) and `AudioPlayer`. `Content/` holds textures, fonts, audio and `Data/effects.json`, loaded at runtime (no MGCB).
+- `Guardian.Core.Tests`: xUnit, including the behaviour suite for the simulation.
+
+**Build, test, run.** `dotnet` is not on PATH on the dev machine; use `"C:\Program Files\dotnet\dotnet.exe"`:
+```
+dotnet build Guardian.sln
+dotnet test  Guardian.sln
+dotnet run --project Guardian.Game
+.\publish.ps1            # Release win-x64 self-contained single file -> bin\dotnet\ (-FrameworkDependent for a small build)
+```
+`scores.json` (imported once from a `scores.xml` next to the exe) and `settings.json` (last pilot name) are written next to the exe.
+
+**Asset pipelines** (Python 3 + Pillow, run from the repo root): `python tools/art/build_all.py` regenerates `Guardian.Game/Content/Textures/{classic,modern,fx}` from the original BMPs in `Original/` and checks sizes (see `tools/art/README.md`). `tools/audio/make_sounds.py` generates the extra sound effects in `Guardian.Game/Content/Audio/`.
+
+**Key docs** (`docs/`): `port-design.md` (timing, per-tick order, preserved vs changed behaviour), `gameplay-reference.md` (what the original code does, with `file:line`), `art-direction.md`, `ui-spec.md`, `effects-spec.md` (the effects.json contract).
+
+**Things to know:** all timers use the original px-per-tick with periods rounded up to 15.625 ms (`GameConfig.TimerTickMs`); the world is 790x510 drawn 60 px down in a 790x570 canvas; hit-testing is precise AABB by default, `CollisionMode.Original` for the faithful version; enemies are identified by `EnemyType`, not bitmap size.

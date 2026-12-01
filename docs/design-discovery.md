@@ -116,6 +116,6 @@ One shot at a time, auto-repeating about every 400 ms while Space is held. Shots
 
 - Project instructions are in `CLAUDE.md` at the repo root. It describes the architecture, the build problems and the known quirks.
 - Key source files: `Guardian.cpp` (WinMain, WndProc, TimerProc, NewGame/EndGame, MCI music), `Rock.cpp`/`Rocks.cpp` (enemies and list), `Shot.cpp`/`Shots.cpp`, `Player.cpp`, `HighScores.cpp`, `Script1.rc` (bitmap and dialog resources) and `Globals.h` (timer IDs).
-- The prebuilt `Game/Guardian.exe` can be run from inside `Game/` to see the original look and feel. It needs its runtime files in the working directory.
+- The prebuilt `Original/Game/Guardian.exe` can be run from inside `Original/Game/` to see the original look and feel. It needs its runtime files in the working directory.
 - Original sprite sizes, which any redraw has to account for: ship 75×75, ship explosion 4 frames (75×75), enemy explosion 3 frames (48×48), big rock 95×45, small rock 50×45, comet 40×90, alien 98×45, shots 8×30 (used) and 12×30 (unused), cargo ship 400×70, unused backgrounds 512×384 and 64×64.
 - Original window is 790×570, black background. All gameplay constants (spawn interval 3000 ms down to about 500 ms, shot speed 20 px per 10 ms, ship step 15 px every 35 ms) are in `Guardian.cpp` and `Shot.cpp`.

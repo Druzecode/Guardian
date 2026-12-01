@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+
+  "reduceEffects": { "particleScale": 0.5, "shake": false, "screenFlash": false },
+
+  "emitters": {
+    "muzzle_flash":     { "texture": "fx_glow",  "blend": "additive", "anchor": "shotMuzzle", "count": 1,  "lifetimeMs": [80, 80],    "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [0.45, 0.15], "rotationDegPerSec": [0, 0],       "colorRamp": ["#FFF4E0FF", "#FF3B3000"] },
+
+    "explosion_core":   { "texture": "fx_glow",  "blend": "additive", "anchor": "enemyCenter", "count": 1,  "lifetimeMs": [260, 260],  "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [0.75, 1.5],  "rotationDegPerSec": [0, 0],       "colorRamp": ["#FFFFFFFF", "#FFE45CC0", "#FF9A1F60", "#FF3B1F00"] },
+    "explosion_sparks": { "texture": "fx_spark", "blend": "additive", "anchor": "enemyCenter", "count": 20, "lifetimeMs": [250, 550],  "speed": [80, 260],  "angleDeg": [0, 360], "gravity": 0,   "scale": [1.0, 0.3],   "rotationDegPerSec": [0, 0],       "alignToVelocity": true, "colorRamp": ["#FFFFFFFF", "#FFE45CFF", "#FF9A1FC0", "#FF3B1F00"] },
+    "explosion_smoke":  { "texture": "fx_smoke", "blend": "alpha",    "anchor": "enemyCenter", "count": 6,  "lifetimeMs": [400, 700],  "speed": [10, 50],   "angleDeg": [0, 360], "gravity": -20, "scale": [0.6, 1.6],   "rotationDegPerSec": [-40, 40],   "colorRamp": ["#46485099", "#46485000"] },
+    "rock_debris":      { "texture": ["fx_debris_a", "fx_debris_b", "fx_debris_c"], "blend": "alpha", "anchor": "enemyCenter", "count": 4, "lifetimeMs": [400, 800], "speed": [60, 180], "angleDeg": [0, 360], "gravity": 220, "scale": [1.0, 1.0], "rotationDegPerSec": [-360, 360], "colorRamp": ["#FFFFFFFF", "#FFFFFFFF", "#FFFFFF00"] },
+
+    "comet_core":       { "texture": "fx_glow",  "blend": "additive", "anchor": "enemyCenter", "count": 1,  "lifetimeMs": [260, 260],  "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [0.75, 1.5],  "rotationDegPerSec": [0, 0],       "colorRamp": ["#FFFFFFFF", "#8FD8FFC0", "#8FD8FF50", "#8FD8FF00"] },
+    "comet_sparks":     { "texture": "fx_spark", "blend": "additive", "anchor": "enemyCenter", "count": 28, "lifetimeMs": [250, 600],  "speed": [90, 300],  "angleDeg": [0, 360], "gravity": 0,   "scale": [1.0, 0.3],   "rotationDegPerSec": [0, 0],       "alignToVelocity": true, "colorRamp": ["#FFFFFFFF", "#8FD8FFFF", "#8FD8FF00"] },
+
+    "alien_core":       { "texture": "fx_glow",  "blend": "additive", "anchor": "enemyCenter", "count": 1,  "lifetimeMs": [260, 260],  "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [0.75, 1.5],  "rotationDegPerSec": [0, 0],       "colorRamp": ["#FFFFFFFF", "#3CFF6EC0", "#1E8F4A50", "#1E8F4A00"] },
+    "alien_sparks":     { "texture": "fx_spark", "blend": "additive", "anchor": "enemyCenter", "count": 20, "lifetimeMs": [250, 550],  "speed": [80, 260],  "angleDeg": [0, 360], "gravity": 0,   "scale": [1.0, 0.3],   "rotationDegPerSec": [0, 0],       "alignToVelocity": true, "colorRamp": ["#FFFFFFFF", "#3CFF6EFF", "#1E8F4A00"] },
+
+    "split_burst":      { "texture": "fx_spark", "blend": "additive", "anchor": "enemyCenter", "count": 8,  "lifetimeMs": [150, 300],  "speed": [60, 160],  "angleDeg": [0, 360], "gravity": 0,   "scale": [0.8, 0.3],   "rotationDegPerSec": [0, 0],       "alignToVelocity": true, "colorRamp": ["#FFF4E0FF", "#FF9A1FC0", "#FF3B1F00"] },
+
+    "miss_core":        { "texture": "fx_glow",  "blend": "additive", "anchor": "enemyCenter", "count": 1,  "lifetimeMs": [220, 220],  "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [0.6, 1.2],   "rotationDegPerSec": [0, 0],       "colorRamp": ["#FFFFFFFF", "#FF3B30C0", "#7A141000"] },
+    "miss_sparks":      { "texture": "fx_spark", "blend": "additive", "anchor": "enemyCenter", "count": 10, "lifetimeMs": [200, 450],  "speed": [60, 200],  "angleDeg": [180, 360], "gravity": 0, "scale": [1.0, 0.3],   "rotationDegPerSec": [0, 0],       "alignToVelocity": true, "colorRamp": ["#FFFFFFFF", "#FF3B30FF", "#7A141000"] },
+
+    "ship_blast":       { "texture": "fx_glow",  "blend": "additive", "anchor": "shipCenter", "count": 1,  "lifetimeMs": [400, 400],  "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [1.0, 2.6],   "rotationDegPerSec": [0, 0],       "colorRamp": ["#FFFFFFFF", "#FFE45CD0", "#FF9A1F70", "#FF3B1F00"] },
+    "ship_ring":        { "texture": "fx_ring",  "blend": "additive", "anchor": "shipCenter", "count": 1,  "lifetimeMs": [350, 350],  "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [0.4, 3.0],   "rotationDegPerSec": [0, 0],       "colorRamp": ["#FFDCA0FF", "#FFDCA000"] },
+    "ship_sparks":      { "texture": "fx_spark", "blend": "additive", "anchor": "shipCenter", "count": 60, "lifetimeMs": [400, 900],  "speed": [100, 380], "angleDeg": [0, 360], "gravity": 60,  "scale": [1.0, 0.3],   "rotationDegPerSec": [0, 0],       "alignToVelocity": true, "colorRamp": ["#FFFFFFFF", "#FFE45CFF", "#FF9A1FC0", "#FF3B1F00"] },
+    "ship_smoke":       { "texture": "fx_smoke", "blend": "alpha",    "anchor": "shipCenter", "count": 10, "lifetimeMs": [600, 1000], "speed": [10, 60],   "angleDeg": [0, 360], "gravity": -25, "scale": [0.8, 2.0],   "rotationDegPerSec": [-40, 40],   "colorRamp": ["#464850A0", "#46485000"] },
+
+    "wipe_ring":        { "texture": "fx_ring",  "blend": "additive", "anchor": "shipCenter", "count": 1,  "lifetimeMs": [500, 500],  "speed": [0, 0],     "angleDeg": [0, 360], "gravity": 0,   "scale": [0.4, 14.0],  "rotationDegPerSec": [0, 0],       "colorRamp": ["#4FE8E0C0", "#4FE8E000"] },
+    "wipe_sparks":      { "texture": "fx_spark", "blend": "additive", "anchor": "enemyCenter", "count": 6,  "lifetimeMs": [200, 400],  "speed": [60, 180],  "angleDeg": [0, 360], "gravity": 0,   "scale": [0.9, 0.3],   "rotationDegPerSec": [0, 0],       "alignToVelocity": true, "colorRamp": ["#FFFFFFFF", "#FFE45CFF", "#FF3B1F00"] },
+    "wipe_smoke":       { "texture": "fx_smoke", "blend": "alpha",    "anchor": "enemyCenter", "count": 2,  "lifetimeMs": [300, 500],  "speed": [10, 40],   "angleDeg": [0, 360], "gravity": -20, "scale": [0.5, 1.2],   "rotationDegPerSec": [-40, 40],   "colorRamp": ["#46485090", "#46485000"] }
+  },
+
+  "classicFrames": {
+    "explosion_enemy": { "textures": ["explosion_enemy_00", "explosion_enemy_01", "explosion_enemy_02"], "frameMs": [50, 30, 50], "size": [48, 48], "anchor": "enemyCenter" },
+    "explosion_ship":  { "textures": ["explosion_ship_00", "explosion_ship_01", "explosion_ship_02", "explosion_ship_03"], "frameMs": [50, 50, 50, 80], "size": [74, 74], "anchor": "shipCenter" }
+  },
+
+  "sounds": {
+    "sfx_shot":       { "file": "Audio/sfx_shot.wav",       "kind": "effect", "volume": 1.0, "maxVoices": 3 },
+    "sfx_hit":        { "file": "Audio/sfx_hit.wav",        "kind": "effect", "volume": 1.0, "maxVoices": 4 },
+    "sfx_level_up":   { "file": "Audio/sfx_level_up.wav",   "kind": "effect", "volume": 0.9, "maxVoices": 1 },
+    "sfx_extra_life": { "file": "Audio/sfx_extra_life.wav", "kind": "effect", "volume": 0.9, "maxVoices": 1 },
+    "sfx_game_over":  { "file": "Audio/sfx_game_over.wav",  "kind": "effect", "volume": 1.0, "maxVoices": 1 },
+    "music_guardian": { "file": "Audio/music_guardian.wav", "kind": "music",  "volume": 0.7, "loop": true, "duckOnPause": 0.3, "startOn": "NewGame", "stopOn": "GameOver" }
+  },
+
+  "classicAudio": { "singleVoice": true, "volumeScale": 1.0 },
+
+  "events": {
+    "ShotFired": {
+      "modern":  { "emitters": ["muzzle_flash"], "sound": { "id": "sfx_shot", "volume": 1.0 }, "hud": [] },
+      "classic": { "sound": { "id": "sfx_shot" } }
+    },
+    "EnemyDestroyed": {
+      "modern": {
+        "emittersByType": {
+          "SmallRock": ["explosion_core", "explosion_sparks", "explosion_smoke", "rock_debris"],
+          "BigRock":   ["explosion_core", "explosion_sparks", "explosion_smoke", "rock_debris"],
+          "Comet":     ["comet_core", "comet_sparks", "explosion_smoke"],
+          "Alien":     ["alien_core", "alien_sparks", "explosion_smoke"]
+        },
+        "sound": { "id": "sfx_hit", "volume": 1.0, "pitchJitter": 0.1 },
+        "hud": [ { "id": "floating_score", "text": "+{Points}", "color": "#FFE45C" }, { "id": "score_pop" } ]
+      },
+      "classic": { "frames": "explosion_enemy", "sound": { "id": "sfx_hit" } }
+    },
+    "RockSplit": {
+      "modern":  { "emitters": ["split_burst"], "flash": { "target": "enemy", "color": "#FFFFFF", "alpha": 0.7, "durationMs": 60, "note": "second additive draw of the rock sprite" }, "hud": [] },
+      "classic": {}
+    },
+    "EnemyMissed": {
+      "modern": {
+        "emitters": ["miss_core", "miss_sparks"],
+        "flash": { "target": "cargoRim", "color": "#FF3B30", "alpha": 0.8, "durationMs": 150 },
+        "shake": { "amplitudePx": 2, "durationMs": 120 },
+        "sound": { "id": "sfx_hit", "volume": 0.7, "pitchJitter": 0.1 },
+        "hud": [ { "id": "pip_fill", "pulseMs": 150 }, { "id": "floating_score", "text": "-{Penalty}", "color": "#FF3B30", "anchor": "missLine" } ]
+      },
+      "classic": { "frames": "explosion_enemy", "sound": { "id": "sfx_hit" } }
+    },
+    "EnemyLeftField": {
+      "modern":  { "hud": [] },
+      "classic": {}
+    },
+    "ShipHit": {
+      "modern": {
+        "emitters": ["ship_blast", "ship_ring", "ship_sparks", "ship_smoke", "wipe_ring"],
+        "perEnemy": { "emitters": ["wipe_sparks", "wipe_smoke"], "staggerMs": 40, "order": "distanceToShip", "note": "ShipHit carries no enemy list: the renderer uses the enemies it drew last frame" },
+        "flash": { "target": "ship", "color": "#FFFFFF", "alpha": 0.9, "durationMs": 60 },
+        "shake": { "amplitudePx": 6, "durationMs": 250 },
+        "sound": { "id": "sfx_hit", "volume": 1.0 },
+        "hud": [ { "id": "life_lost", "flashMs": 300 }, { "id": "pips_reset", "onlyIf": "ByMisses" } ]
+      },
+      "classic": { "frames": "explosion_ship", "sound": { "id": "sfx_hit" }, "hud": [ { "id": "pips_reset", "onlyIf": "ByMisses" } ] }
+    },
+    "ShipRespawned": {
+      "modern":  { "shipEffect": { "id": "invulnerable_blink", "durationMs": 1500, "hz": 8, "alpha": [0.4, 1.0] }, "hud": [] },
+      "classic": {}
+    },
+    "LevelReached": {
+      "modern":  { "sound": { "id": "sfx_level_up", "skipIfSameTick": ["ExtraLife"] }, "hud": [ { "id": "level_banner", "text": "LEVEL {NewLevel}" }, { "id": "level_bar_reset" } ] },
+      "classic": { "hud": [ { "id": "level_bar_reset" } ] }
+    },
+    "ExtraLife": {
+      "modern":  { "sound": { "id": "sfx_extra_life" }, "hud": [ { "id": "life_gain", "popMs": 200, "flashColor": "#3CFF6E" }, { "id": "level_banner_line2", "text": "+1 LIFE", "color": "#3CFF6E" } ] },
+      "classic": { "hud": [] }
+    },
+    "RockSpeedUp": {
+      "modern":  { "hud": [] },
+      "classic": {}
+    },
+    "GameOver": {
+      "modern":  { "sound": { "id": "sfx_game_over" }, "hud": [ { "id": "screen_transition", "to": "GameOver", "delayMs": 1000 } ], "music": "stop" },
+      "classic": { "hud": [ { "id": "screen_transition", "to": "GameOver", "delayMs": 1000 } ], "music": "stop" }
+    }
+  }
+}
