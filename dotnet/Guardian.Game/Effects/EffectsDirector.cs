@@ -124,7 +124,12 @@ public sealed class EffectsDirector : IDisposable
         _audio.EnsureMusic();
     }
 
-    public void Dispose() => _audio.Dispose();
+    public void Dispose()
+    {
+        _audio.Dispose();
+        foreach (var tex in _fx.Values) tex.Dispose();
+        _fx.Clear();
+    }
 
     /// <summary>Starts the looping music if it is not playing.</summary>
     public void EnsureMusic() => _audio.EnsureMusic();
@@ -198,10 +203,15 @@ public sealed class EffectsDirector : IDisposable
             if (r.EmittersByType is not null && EnemyTypeOf(e) is { } type && r.EmittersByType.TryGetValue(type.ToString(), out var byType))
                 foreach (string id in byType) Emit(id, null, e);
 
+            // A free miss (invulnerable: Penalty 0) keeps its small explosion and sound, but no shake, flash or pip pulse.
+            bool freeMiss = e is EnemyMissed { Penalty: 0 };
+
             if (r.PerEnemy is { } pe && e is ShipHit) ScheduleWipe(pe);
-            if (r.Flash is { } fl && !(ReduceEffects && _cfg.ReduceEffects is { ScreenFlash: false })) AddFlash(fl, e);
-            if (r.Shake is { } sh && !(ReduceEffects && !_cfg.ReduceEffects.Shake)) _shake.Trigger(sh.AmplitudePx, sh.DurationMs);
-            if (r.Hud is not null) foreach (var h in r.Hud) ApplyHud(h, e);
+            if (r.Flash is { } fl && !freeMiss && !(ReduceEffects && _cfg.ReduceEffects is { ScreenFlash: false })) AddFlash(fl, e);
+            if (r.Shake is { } sh && !freeMiss && !(ReduceEffects && !_cfg.ReduceEffects.Shake)) _shake.Trigger(sh.AmplitudePx, sh.DurationMs);
+            if (r.Hud is not null)
+                foreach (var h in r.Hud)
+                    if (!(freeMiss && h.Id == "pip_fill")) ApplyHud(h, e);
             if (r.ShipEffect is { } se && se.Id == "invulnerable_blink") { _shipEffect = se; _shipEffectAge = 0; }
         }
 

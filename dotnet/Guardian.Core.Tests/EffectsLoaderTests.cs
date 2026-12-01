@@ -91,6 +91,46 @@ public class EffectsLoaderTests
     }
 
     [Fact]
+    public void Real_File_ShipRespawnedBlinkIsParsed()
+    {
+        var blink = Real().GetResponse(nameof(ShipRespawned), classic: false)!.ShipEffect!;
+
+        Assert.Equal("invulnerable_blink", blink.Id);
+        Assert.Equal((1500f, 8f), (blink.DurationMs, blink.Hz));
+        Assert.Equal(new[] { 0.4f, 1f }, blink.Alpha);
+        Assert.Null(Real().GetResponse(nameof(ShipRespawned), classic: true)!.ShipEffect);   // classic has no blink
+    }
+
+    [Fact]
+    public void Real_File_LevelUpSoundIsSkippedWhenAnExtraLifeArrivesTheSameTick()
+    {
+        var sound = Real().GetResponse(nameof(LevelReached), classic: false)!.Sound!;
+
+        Assert.Equal("sfx_level_up", sound.Id);
+        Assert.Equal(new[] { "ExtraLife" }, sound.SkipIfSameTick);
+    }
+
+    [Fact]
+    public void ShipEffect_AndSkipRule_ParseFromInlineJson_WithDefaults()
+    {
+        const string json = """
+            {
+              "events": {
+                "ShipRespawned": { "modern": { "shipEffect": { "id": "invulnerable_blink", "durationMs": 900 } } },
+                "ShotFired": { "modern": { "sound": { "id": "sfx_shot", "skipIfSameTick": ["ShipHit", "GameOver"] } } }
+              }
+            }
+            """;
+
+        var cfg = EffectsConfig.Parse(json);
+
+        var blink = cfg.GetResponse(nameof(ShipRespawned), classic: false)!.ShipEffect!;
+        Assert.Equal((900f, 8f), (blink.DurationMs, blink.Hz));              // Hz defaults to 8
+        Assert.Equal(new[] { 0.4f, 1f }, blink.Alpha);                       // alpha defaults to [0.4, 1]
+        Assert.Equal(new[] { "ShipHit", "GameOver" }, cfg.GetResponse(nameof(ShotFired), classic: false)!.Sound!.SkipIfSameTick);
+    }
+
+    [Fact]
     public void GetResponse_ForAnUnknownEvent_IsNull()
     {
         Assert.Null(Real().GetResponse("NoSuchEvent", classic: false));
