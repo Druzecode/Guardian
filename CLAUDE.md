@@ -43,3 +43,27 @@ Key structure:
 - The rock list is cleared by explicitly calling the destructor, `GameRocks.~Rocks()`, on the global.
 - `WM_KEYUP` and `WM_COMMAND` in `WndProc` fall through into the next `case`, because `return 0` / `break` are missing or misplaced.
 - `ID_FILE_EXIT` sends `WM_DESTROY` directly instead of calling `DestroyWindow`.
+
+## .NET port (`dotnet/`)
+
+A C# / MonoGame DesktopGL (net10.0) port of the game. The C++ original above is untouched.
+
+**Layout** (`dotnet/Guardian.sln`):
+- `Guardian.Core`: no MonoGame reference. `GameConfig` (original constants with `file:line` citations), `EnemyCatalog`, `OriginalCollision`, `PlayerProgress`, `Simulation/` (`GameSimulation`, entities, `GameEvent` records, `IHighScoreTable`/JSON scores + `scores.xml` import), `Effects/` (effects.json models, particles, shake).
+- `Guardian.Game`: the MonoGame app. `Screens/` is a screen stack (title, gameplay, pause and game-over overlays, high scores, name entry, about, how to play). `Effects/` has `EffectsDirector` (events -> particles, shake, HUD reactions) and `AudioPlayer`. `Content/` holds textures, fonts, audio and `Data/effects.json`, loaded at runtime (no MGCB).
+- `Guardian.Core.Tests`: xUnit, including the behaviour suite for the simulation.
+
+**Build, test, run.** `dotnet` is not on PATH on the dev machine; use `"C:\Program Files\dotnet\dotnet.exe"`:
+```
+dotnet build dotnet\Guardian.sln
+dotnet test  dotnet\Guardian.sln
+dotnet run --project dotnet\Guardian.Game
+.\publish.ps1            # Release win-x64 self-contained single file -> bin\dotnet\ (-FrameworkDependent for a small build)
+```
+`scores.json` (imported once from a `scores.xml` next to the exe) and `settings.json` (last pilot name) are written next to the exe.
+
+**Asset pipelines** (Python 3 + Pillow, run from the repo root): `python tools/art/build_all.py` regenerates `Content/Textures/{classic,modern,fx}` from the original BMPs and checks sizes (see `tools/art/README.md`). `tools/audio/make_sounds.py` generates the extra sound effects in `Content/Audio/`.
+
+**Key docs** (`docs/`): `port-design.md` (timing, per-tick order, preserved vs changed behaviour), `gameplay-reference.md` (what the original code does, with `file:line`), `art-direction.md`, `ui-spec.md`, `effects-spec.md` (the effects.json contract).
+
+**Things to know:** all timers use the original px-per-tick with periods rounded up to 15.625 ms (`GameConfig.TimerTickMs`); the world is 790x510 drawn 60 px down in a 790x570 canvas; hit-testing is precise AABB by default, `CollisionMode.Original` for the faithful version; enemies are identified by `EnemyType`, not bitmap size.
