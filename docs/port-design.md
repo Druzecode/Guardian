@@ -33,7 +33,7 @@ Enemy table and roll rules; point values; miss penalty 2x; 3 misses = a life (co
 
 ## Edge behaviour (pinned by tests)
 - **Big rock hit:** raises both `EnemyDestroyed` (15 points) and `RockSplit` from the same hit.
-- **Two shots in flight:** with the original timings this cannot happen. A shot lives about 281 ms (18 ticks of 15.625 ms); the next shot comes 320 ms or more after the last (cooldown 312.5 ms, repeat 406.25 ms). `FireCadenceTests` documents it. "Several shots scoring in one tick" (Precise) and "one scoring shot per tick" (Original) therefore only matter if the timings change.
+- **Two shots in flight:** with the original timings this cannot happen. A shot lives about 281 ms (18 ticks of 15.625 ms); the next shot comes 312.5 ms or more after the last (cooldown 312.5 ms, repeat 406.25 ms). `FireCadenceTests` documents it. "Several shots scoring in one tick" (Precise) and "one scoring shot per tick" (Original) therefore only matter if the timings change.
 - **Zero-length updates:** `Update(TimeSpan.Zero, …)` returns at once, without reading `input`. A key press delivered with dt = 0 is lost. Callers must pass a real dt.
 - **Respawn delay:** the 1.2 s starts at the hit update's end (see step 0 above). Invulnerability (1.5 s) starts when the ship respawns.
 - **Ship position on respawn:** a hit resets `Ship.Move` to 0, the original's re-centre (`Guardian.cpp:597`).
