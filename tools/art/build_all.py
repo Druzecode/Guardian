@@ -8,7 +8,7 @@ import make_avatar
 import make_classic
 import make_fx
 import make_modern
-import make_ships_v2
+import make_ships
 import make_ui
 import preview
 
@@ -17,7 +17,7 @@ if __name__ == "__main__":
     make_modern.main()
     make_fx.main()
     make_avatar.main()
-    make_ships_v2.main()    # proposed ship/cargo redesign (not wired into the game), plus d14 preview images
+    make_ships.main()       # modern ship, capital-ship cargo and the HUD icon (about 30 s)
     check_sizes.main()      # exits non-zero if any size disagrees with the gameplay reference
     preview.main()
     make_ui.main()

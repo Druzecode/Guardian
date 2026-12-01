@@ -34,7 +34,7 @@ SPRITES = {
     "enemy_comet":      ("BMP00003.BMP", "flood", (40, 90)),
     "enemy_alien":      ("BMP00007.BMP", "flood", (98, 45)),
     "shot":             ("BMP00005.BMP", "key",   (8, 29)),
-    "cargo_ship":       ("BMP00011.BMP", "flood", (400, 70)),
+    "cargo_ship":       ("BMP00011.BMP", "flood", (790, 70)),   # modern draw size; classic keeps its 400x70 bitmap
 }
 CLASSIC_FRAMES = {
     "explosion_ship_00":  ("id_shipe.bmp", "flood"),

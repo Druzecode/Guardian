@@ -1,25 +1,26 @@
-"""Redesigned player ship and cargo ship (proposal D14/D15, not wired into the game).
+"""The modern player ship and cargo ship (approved design from D14/D15) and the HUD life icon derived from the ship.
 
-Output: dotnet/Guardian.Game/Content/Textures/proposed/ship.png        150x150 (74x74 logical, same as today)
-        dotnet/Guardian.Game/Content/Textures/proposed/cargo_ship.png  1580x140 (790x70 logical, drawn at screen (0,500))
-Preview: docs/art-preview/d14_ships.png (before/after at 790x570) and d14_ship_detail.png
+Output (Content/Textures/modern/):
+    ship.png           150x150  (74x74 logical, drawn from the source rect (0,0,148,148))
+    cargo_ship.png     1580x140 (790x70 logical, drawn at screen (0,500))
+    hud_ship_icon.png  56x56    (28x28 logical)
+Classic mode keeps the original sprites (make_classic.py). docs/art-preview/d14_*.png are the static before/after
+mockups from the review and are not regenerated.
 
 Player ship: the ORIGINAL layout, modernised: round head with a glass cockpit and two antennae, straight wide wings
 with wingtip pods (green caps) and a teal trailing band, a central body with a teal spine, twin engines with flames.
 Cargo ship: one large capital-ship hull seen from behind and above (plating, seams, rows of lit windows, engine
 nozzles on the stern face, antennae, turrets, a bridge tower that carries the breach-pip panel).
 
-Run from the repo root:  python tools/art/make_ships_v2.py
+Run from the repo root:  python tools/art/make_ships.py   (about 30 s)
 """
+import math
 import os
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
-from common import MODERN_DIR, PREVIEW_DIR, TEX, ensure, rng
-from preview import add_glow, load, starfield
+from common import MODERN_DIR, ensure, rng, save_png
 from shipart import Painter, hexrgb
-
-PROPOSED = os.path.join(TEX, "proposed")
 
 HULL_L, HULL_M, HULL_D = hexrgb("E4E8EE"), hexrgb("A9B0BC"), hexrgb("5B6370")
 TEAL_L, TEAL_D = hexrgb("2DD4D4"), hexrgb("0B7F7F")
@@ -190,7 +191,6 @@ def make_cargo():
             p.glow(x, y, rad * 2.1, CYAN, 0.85)
             p.ellipse(x, y, rad * 0.62, rad * 0.62, (230, 255, 255), hexrgb("3FB8E8"), outline_w=0, hl=0, sh=0)
             for k in range(8):                              # spokes
-                import math
                 a = k * math.pi / 4
                 p.line([(x + math.cos(a) * rad * 0.7, y + math.sin(a) * rad * 0.7),
                         (x + math.cos(a) * rad * 0.98, y + math.sin(a) * rad * 0.98)], hexrgb("3A4658"), 0.35, 200)
@@ -257,86 +257,17 @@ def make_cargo():
     return p.finish((W * 2, H * 2))
 
 
-# ------------------------------------------------------------------- previews
-def sprite(path, size, crop=None):
-    im = Image.open(path).convert("RGBA")
-    if crop:
-        im = im.crop((0, 0, crop[0] * 2, crop[1] * 2))
-    return im.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
-
-
-def scene(ship_path, cargo_path, label):
-    """Lower half of the game screen (screen y 285..570) with the given ship and cargo textures."""
-    img = starfield(790, 570).convert("RGBA")
-    cargo = sprite(cargo_path, (790 if "proposed" in cargo_path else 400, 70))
-    cx0 = 0 if "proposed" in cargo_path else 195
-    img.alpha_composite(cargo, (cx0, 500))
-    rock_s = sprite(os.path.join(MODERN_DIR, "enemy_rock_small.png"), (50, 45))
-    rock_b = sprite(os.path.join(MODERN_DIR, "enemy_rock_big.png"), (95, 45))
-    comet = sprite(os.path.join(MODERN_DIR, "enemy_comet.png"), (40, 90))
-    img.alpha_composite(rock_b, (120, 340))
-    img.alpha_composite(comet, (560, 380))
-    img.alpha_composite(rock_s, (690, 495))          # a missed rock reaching the miss line (screen y 540)
-    img.alpha_composite(rock_s, (60, 495))
-    ship = sprite(ship_path, (74, 74), crop=(74, 74))
-    img.alpha_composite(ship, (358, 416))
-    shot = sprite(os.path.join(MODERN_DIR, "shot.png"), (8, 29), crop=(8, 29))
-    for y in (370, 300):
-        img.alpha_composite(shot, (391, y))
-        img.paste(add_glow(img.convert("RGB"), load(os.path.join(TEX, "fx"), "shot_glow"), (395, y + 15),
-                           (255, 70, 60), 0.5, 0.9).convert("RGBA"))
-    for ex in (358 + 22, 358 + 52):
-        img.paste(add_glow(img.convert("RGB"), load(os.path.join(TEX, "fx"), "fx_glow"), (ex, 416 + 70),
-                           (60, 220, 230), 0.35, 0.8).convert("RGBA"))
-    # breach pips (1 of 3 filled) exactly where ui-spec puts them: screen y 506-518
-    d = ImageDraw.Draw(img, "RGBA")
-    for i in range(3):
-        x = 369 + 20 * i
-        if i == 0:
-            d.rectangle((x, 506, x + 12, 518), fill=(255, 59, 48, 255), outline=(255, 150, 140, 255))
-        else:
-            d.rectangle((x, 506, x + 12, 518), fill=(8, 44, 44, 120), outline=(18, 163, 163, 140))
-    # guide lines: cargo top (500) and miss line (540)
-    for y, t in ((500, "cargo top y=500"), (540, "miss line y=540")):
-        for x in range(0, 790, 12):
-            d.line((x, y, x + 5, y), fill=(255, 255, 255, 70))
-        d.text((6, y - 12), t, fill=(200, 214, 235, 180))
-    out = img.crop((0, 285, 790, 570))
-    from ui_common import mono
-    od = ImageDraw.Draw(out, "RGBA")
-    od.rectangle((0, 0, 790, 26), fill=(6, 10, 26, 210))
-    od.text((10, 5), label, font=mono(16), fill=(232, 244, 255, 255))
-    return out
-
-
 def main():
-    ensure(PROPOSED)
-    ship, cargo = make_ship(), make_cargo()
-    ship.save(os.path.join(PROPOSED, "ship.png"), optimize=True)
-    cargo.save(os.path.join(PROPOSED, "cargo_ship.png"), optimize=True)
-    print("proposed/ship.png", ship.size, "proposed/cargo_ship.png", cargo.size)
-
-    ensure(PREVIEW_DIR)
-    before = scene(os.path.join(MODERN_DIR, "ship.png"), os.path.join(MODERN_DIR, "cargo_ship.png"),
-                   "BEFORE: ship 74x74, cargo 400x70 at x=195")
-    after = scene(os.path.join(PROPOSED, "ship.png"), os.path.join(PROPOSED, "cargo_ship.png"),
-                  "AFTER: ship 74x74, cargo 790x70 at x=0")
-    sheet = Image.new("RGB", (790, 570))
-    sheet.paste(before.convert("RGB"), (0, 0))
-    sheet.paste(after.convert("RGB"), (0, 285))
-    sheet.save(os.path.join(PREVIEW_DIR, "d14_ships.png"), optimize=True)
-
-    # detail: both ships at the native 2x texture on the starfield, next to each other
-    bg = starfield(480, 200).convert("RGBA")
-    old = Image.open(os.path.join(MODERN_DIR, "ship.png")).convert("RGBA")
-    new = Image.open(os.path.join(PROPOSED, "ship.png")).convert("RGBA")
-    bg.alpha_composite(old, (60, 25))
-    bg.alpha_composite(new, (270, 25))
-    dd = ImageDraw.Draw(bg)
-    dd.text((60, 8), "before (2x)", fill=(200, 214, 235))
-    dd.text((270, 8), "after (2x)", fill=(200, 214, 235))
-    bg.convert("RGB").save(os.path.join(PREVIEW_DIR, "d14_ship_detail.png"), optimize=True)
-    print("d14_ships.png, d14_ship_detail.png")
+    ensure(MODERN_DIR)
+    ship = make_ship()
+    items = {
+        "ship": ship,
+        "cargo_ship": make_cargo(),
+        "hud_ship_icon": ship.convert("RGBa").resize((56, 56), Image.LANCZOS).convert("RGBA"),
+    }
+    for name, img in items.items():
+        save_png(img, os.path.join(MODERN_DIR, name + ".png"))
+        print(f"modern/{name}.png  {img.size[0]}x{img.size[1]}")
 
 
 if __name__ == "__main__":

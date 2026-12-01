@@ -236,14 +236,14 @@ def make_shot():
 
 def main():
     made = {}
-    for name in ("ship", "enemy_alien", "cargo_ship"):
+    # ship, cargo_ship and hud_ship_icon come from make_ships.py (redesigned art)
+    for name in ("enemy_alien",):
         bmp, mode, _ = SPRITES[name]
         made[name] = upscale_sprite(bmp, mode)
     made["enemy_rock_small"] = make_rock(50, 45, "rock_small", craters=3)
     made["enemy_rock_big"] = make_rock(95, 45, "rock_big", craters=6)
     made["enemy_comet"] = make_comet()
     made["shot"] = make_shot()
-    made["hud_ship_icon"] = made["ship"].convert("RGBa").resize((56, 56), Image.LANCZOS).convert("RGBA")
 
     for name, img in made.items():
         if name in SPRITES:
