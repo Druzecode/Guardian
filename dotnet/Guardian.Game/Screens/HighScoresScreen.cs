@@ -65,9 +65,10 @@ public sealed class HighScoresScreen(GameServices services, int freshPlace = 0) 
             else
             {
                 ui.Text(mono22, (i + 1).ToString(), 185, cy, i == 0 ? Ui.Gold : Ui.Ink);
-                ui.Text(mono22, entry.Name, 265, cy, fresh ? Ui.Glow : Ui.Ink);
+                string name = ui.Clip(mono22, entry.Name, fresh ? 240 : 300);   // legacy names can be long
+                ui.Text(mono22, name, 265, cy, fresh ? Ui.Glow : Ui.Ink);
                 if (fresh)
-                    ui.Text(mono12, "NEW", 265 + mono22.MeasureString(entry.Name).X + 14, cy, Ui.Glow);
+                    ui.Text(mono12, "NEW", 265 + ui.Width(mono22, name) + 14, cy, Ui.Glow);
                 ui.Text(mono22, Ui.Thousands(entry.Score), 605, cy, fresh ? Ui.Glow : Ui.Ink, Align.Right);
             }
 

@@ -1,15 +1,16 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 
 namespace Guardian.Game;
 
-/// <summary>About panel. Any key or Esc returns to the title.</summary>
+/// <summary>
+/// About panel (ui-spec section 7). Enter opens the repository in the browser; Esc or any other key returns to the title.
+/// </summary>
 public sealed class AboutScreen(GameServices services) : Screen(services)
 {
-    // TODO(designer): GitHub repository URL. Shown under the credits when set.
-    private static readonly string? RepositoryUrl = null;
-
-    // TODO(designer): avatar texture. Draw it above the logo once the asset exists (Content/Textures/modern/).
+    private const string RepositoryUrl = "https://github.com/Druzecode/Guardian";
 
     private static readonly string Version =
         typeof(AboutScreen).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -17,7 +18,26 @@ public sealed class AboutScreen(GameServices services) : Screen(services)
     public override void Update(float dt)
     {
         Services.Backdrop.Update(dt);
-        if (Services.Input.AnyPressed()) Manager.Pop();
+        var input = Services.Input;
+
+        if (input.Pressed(Microsoft.Xna.Framework.Input.Keys.Enter))
+        {
+            OpenRepository();
+            return;
+        }
+        if (input.AnyPressed()) Manager.Pop();
+    }
+
+    private static void OpenRepository()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(RepositoryUrl) { UseShellExecute = true });
+        }
+        catch (Win32Exception)
+        {
+            // No browser available; the URL is shown on screen.
+        }
     }
 
     public override void Draw(Ui ui)
@@ -28,18 +48,33 @@ public sealed class AboutScreen(GameServices services) : Screen(services)
 
         ui.Begin(SpriteSet.Modern);
         Services.Backdrop.DrawMenu(ui);
-        ui.Panel(new Rectangle(165, 135, 460, 300));
-        ui.Spaced(fonts.Display(34), "GUARDIAN", 395, 179, 6, Ui.Ink, Ui.A(Ui.Glow, 0.14f));
-        ui.Rule(195, 595, 213, Ui.A(Ui.Teal, 0.35f));
-        ui.Text(mono14, "ORIGINAL 2001 - CST 238 FINAL PROJECT", 395, 243, Ui.Ink, Align.Center);
-        ui.Text(mono14, "MODERNIZED IN .NET / MONOGAME", 395, 269, Ui.Ink, Align.Center);
-        ui.Text(mono14, $"VERSION {Version}", 395, 295, Ui.Dim, Align.Center);
-        ui.Text(mono12, "CREDITS", 395, 337, Ui.Dim, Align.Center);
-        ui.Text(mono14, "[ names supplied by the project owner ]", 395, 359, new Color(200, 214, 235), Align.Center);
-        ui.Text(mono12, "FONTS  ORBITRON + SHARE TECH MONO (SIL OFL 1.1)", 395, 393, Ui.Dim, Align.Center);
-        if (RepositoryUrl is not null)
-            ui.Text(mono12, RepositoryUrl, 395, 407, Ui.Dim, Align.Center);
-        ui.Text(mono12, "ANY KEY / ESC  BACK", 395, 421, Ui.Dim, Align.Center);
+        ui.Panel(new Rectangle(165, 125, 460, 330));
+
+        // Avatar 96x96 with a 2 px glow ring; a teal "D" disc if the texture is not shipped.
+        var avatar = new Rectangle(195, 217, 96, 96);
+        var texture = Services.Assets.UiTexture("avatar_192_round");
+        if (texture is not null)
+        {
+            ui.Texture(texture, avatar, Color.White);
+        }
+        else
+        {
+            ui.Fill(avatar, Ui.A(Ui.Teal, 0.6f));
+            ui.Text(fonts.Display(40), "D", avatar.Center.X, avatar.Center.Y, Ui.Ink, Align.Center);
+        }
+        ui.Border(new Rectangle(193, 215, 100, 100), Ui.Glow);
+        ui.Border(new Rectangle(194, 216, 98, 98), Ui.Glow);
+
+        ui.Text(mono12, "CREDITS", 315, 233, Ui.Dim);
+        ui.Text(fonts.Display(20), "Druzecode", 315, 259, Ui.Ink);
+        ui.Text(mono12, RepositoryUrl, 315, 289, Ui.Glow);
+
+        ui.Rule(195, 595, 331, Ui.A(Ui.Teal, 0.35f));
+        ui.Text(mono14, "ORIGINAL 2001 - CST 238 FINAL PROJECT", 395, 353, Ui.Ink, Align.Center);
+        ui.Text(mono14, "MODERNIZED IN .NET / MONOGAME", 395, 377, Ui.Ink, Align.Center);
+        ui.Text(mono14, $"VERSION {Version}", 395, 401, Ui.Dim, Align.Center);
+        ui.Text(mono12, "FONTS  ORBITRON + SHARE TECH MONO (SIL OFL 1.1)", 395, 423, Ui.Dim, Align.Center);
+        ui.Text(mono12, "Enter opens the repo in the browser      ESC  BACK", 395, 441, Ui.Dim, Align.Center);
         ui.End();
     }
 }
