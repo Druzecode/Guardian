@@ -158,10 +158,17 @@ public sealed class GameSimulation
 
         if (precise)
         {
-            // Continuous: speed = base x acceleration multiplier, integrated in sub-pixels (see GameConfig.PreciseShipSpeedMultiplier).
-            _holdMs += ms;
-            double speed = GameConfig.PreciseShipSpeedPxPerSec * GameConfig.PreciseShipSpeedMultiplier(_holdMs);
-            MoveShipPrecise(dir * speed * ms / 1000.0);
+            // Per ship tick (15.625 ms), like the timer: the hold time advances and the multiplier is sampled once per tick,
+            // so the result depends only on total time, not on how the caller splits it into updates.
+            _shipAcc += ms;
+            double tick = GameConfig.EffectiveTimerMs(GameConfig.PreciseShipTimerMs);
+            while (_shipAcc >= tick)
+            {
+                _shipAcc -= tick;
+                _holdMs += tick;
+                double speed = GameConfig.PreciseShipSpeedPxPerSec * GameConfig.PreciseShipSpeedMultiplier(_holdMs);
+                MoveShipPrecise(dir * speed * tick / 1000.0);
+            }
             return;
         }
 
