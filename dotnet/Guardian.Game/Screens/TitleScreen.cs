@@ -52,7 +52,7 @@ public sealed class TitleScreen(GameServices services) : Screen(services)
         Services.Backdrop.DrawMenu(ui);
         ui.Spaced(fonts.Display(56), "GUARDIAN", 395, 120, 8, Ui.Ink, Ui.A(Ui.Glow, 0.14f * breathe));
         ui.Rule(225, 565, 168, Ui.A(Ui.Glow, 0.78f));
-        ui.Text(fonts.Mono(14), "ORIGINAL 2001 // MODERNIZED", 395, 190, Ui.Dim, Align.Center);
+        ui.Text(fonts.Mono(14), "ORIGINAL 2001 // MODERNIZED 2026", 395, 190, Ui.Dim, Align.Center);
 
         for (int i = 0; i < Labels.Length; i++)
             ui.MenuRow(fonts.Display(18), Labels[i], 395, 262 + 44 * i, 320, i == _selected);

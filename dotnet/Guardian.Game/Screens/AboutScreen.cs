@@ -70,8 +70,8 @@ public sealed class AboutScreen(GameServices services) : Screen(services)
         ui.Text(mono12, RepositoryUrl, 315, 289, Ui.Glow);
 
         ui.Rule(195, 595, 331, Ui.A(Ui.Teal, 0.35f));
-        ui.Text(mono14, "ORIGINAL 2001 - CST 238 FINAL PROJECT", 395, 353, Ui.Ink, Align.Center);
-        ui.Text(mono14, "MODERNIZED IN .NET / MONOGAME", 395, 377, Ui.Ink, Align.Center);
+        ui.Text(mono14, "ORIGINAL 2001", 395, 353, Ui.Ink, Align.Center); // - CST 238 FINAL PROJECT
+        ui.Text(mono14, "MODERNIZED IN .NET / MONOGAME 2026", 395, 377, Ui.Ink, Align.Center);
         ui.Text(mono14, $"VERSION {Version}", 395, 401, Ui.Dim, Align.Center);
         ui.Text(mono12, "FONTS  ORBITRON + SHARE TECH MONO (SIL OFL 1.1)", 395, 423, Ui.Dim, Align.Center);
         ui.Text(mono12, "Enter opens the repo in the browser      ESC  BACK", 395, 441, Ui.Dim, Align.Center);

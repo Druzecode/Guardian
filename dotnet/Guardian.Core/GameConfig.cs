@@ -80,7 +80,7 @@ public static class GameConfig
 
     // --- Levels ---------------------------------------------------------------
     /// <summary>Player.cpp:73 (Score / 500 + 1).</summary>
-    public const int PointsPerLevel = 500;
+    public const int PointsPerLevel = 250;
 
     /// <summary>Player.cpp:74-75.</summary>
     public const int MaxLevel = 12;

@@ -86,8 +86,8 @@ public sealed class HowToPlayScreen(GameServices services) : Screen(services)
         string[] rules =
         [
             $"You start with {GameConfig.StartingLives}. A rock hitting your ship costs a life.",
-            "3 rocks past you also cost a life, and each costs double its points.",
-            $"Level up every {GameConfig.PointsPerLevel} points (max {GameConfig.MaxLevel}). Every {GameConfig.ExtraLifeEveryLevels}th level gives a life.",
+            "3 rocks past you also cost a life, and score loses double its points.",
+            $"Level up every {GameConfig.PointsPerLevel} points (max {GameConfig.MaxLevel}). Every {GameConfig.ExtraLifeEveryLevels}th level gives an extra life.",
         ];
         for (int i = 0; i < rules.Length; i++)
         {
