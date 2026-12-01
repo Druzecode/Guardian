@@ -22,7 +22,9 @@ ORIGINAL = {
     "cargo_ship":       ((400, 70), (400, 50), "Guardian.cpp:235"),
 }
 # Our draw size where it deliberately differs from the original (art-direction.md 2.3).
-DELIBERATE = {"cargo_ship": (400, 70)}
+DELIBERATE = {"cargo_ship": (790, 70)}
+# The modern cargo ship is the full-width capital ship (790x70 logical, 2x texture), not a 2x of the 400x70 bitmap.
+MODERN_TEXTURE = {"cargo_ship": (1580, 140)}
 
 # Classic explosion frames: (bitmap size, original draw size).
 FRAMES = {
@@ -57,7 +59,8 @@ def check():
         expect(f"{name} original bitmap ({src})", bitmap_size(name), bitmap)
         expect(f"{name} draw size in common.SPRITES ({src})", SPRITES[name][2], DELIBERATE.get(name, draw))
         expect(f"{name} classic texture", png_size(CLASSIC_DIR, name), bitmap)
-        expect(f"{name} modern texture", png_size(MODERN_DIR, name), (bitmap[0] * 2, bitmap[1] * 2))
+        expect(f"{name} modern texture", png_size(MODERN_DIR, name),
+               MODERN_TEXTURE.get(name, (bitmap[0] * 2, bitmap[1] * 2)))
     for name, (bitmap, _draw) in FRAMES.items():
         expect(f"{name} classic texture", png_size(CLASSIC_DIR, name), bitmap)
     expect("hud_ship_icon", png_size(MODERN_DIR, "hud_ship_icon"), HUD_ICON)

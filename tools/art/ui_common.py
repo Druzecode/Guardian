@@ -146,7 +146,7 @@ def space_bg():
 def play_scene(explosion=True, ship_x_offset=0):
     """Gameplay frame at screen coordinates (world y + 60), no HUD."""
     img = space_bg()
-    blit(img, sprite("cargo_ship", (400, 70)), (CX - 200, 500))
+    blit(img, sprite("cargo_ship", (790, 70)), (0, 500))
     blit(img, sprite("enemy_alien", (98, 45)), (120, 74))
     blit(img, sprite("enemy_rock_big", (95, 45)), (84, 170))
     blit(img, sprite("enemy_comet", (40, 90)), (468, 150))

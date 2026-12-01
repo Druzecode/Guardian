@@ -74,7 +74,11 @@ def scene(modern):
         canvas.paste(im, (x, y), im)
         return im
 
-    put("cargo_ship", W // 2 - 200, H - 70)
+    if modern:                                  # full-width capital ship; classic keeps the original 400x70
+        put("cargo_ship", 0, H - 70)
+    else:
+        cargo = load(d, "cargo_ship")
+        canvas.paste(cargo, (W // 2 - 200, H - 70), cargo)
     # enemies at their logical sizes
     put("enemy_rock_big", 90, 120)
     put("enemy_rock_small", 300, 250)
