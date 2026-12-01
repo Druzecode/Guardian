@@ -49,7 +49,7 @@ public sealed class HowToPlayScreen(GameServices services) : Screen(services)
         {
             foreach (string key in keys)
             {
-                int w = (int)mono13.MeasureString(key).X + 20;
+                int w = (int)MathF.Ceiling(ui.Width(mono13, key)) + 20;   // logical px, like the layout
                 var cap = new Rectangle((int)x, 132, w, 26);
                 ui.Fill(cap, new Color(20, 32, 64));
                 ui.Border(cap, Ui.Teal);
@@ -58,7 +58,7 @@ public sealed class HowToPlayScreen(GameServices services) : Screen(services)
             }
             x -= 6;
             ui.Text(mono14, label, x + 14, 145, Ui.Ink);
-            x += 14 + mono14.MeasureString(label).X + 24;
+            x += 14 + ui.Width(mono14, label) + 24;
         }
 
         ui.Text(mono12, "ENEMIES", 107, 188, Ui.Dim);
