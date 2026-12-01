@@ -433,20 +433,22 @@ public sealed class GameSimulation
     /// <summary>Adds points through the simulation's own scoring path, so level-up events are raised. For tests only.</summary>
     internal IReadOnlyList<GameEvent> AddScoreForTest(int points)
     {
-        _events.Clear();
-        Score(_progress.AddScore(points));
-        return new List<GameEvent>(_events);
+        // A fresh list: must not touch _events, which the previous Update's returned list shares.
+        var events = new List<GameEvent>();
+        Score(_progress.AddScore(points), events);
+        return events;
     }
 
     // ===== helpers ============================================================
 
-    private void Score(IReadOnlyList<LevelUp> ups)
+    private void Score(IReadOnlyList<LevelUp> ups, List<GameEvent>? target = null)
     {
+        var events = target ?? _events;
         foreach (var up in ups)
         {
-            _events.Add(new LevelReached(up.NewLevel));
-            if (up.ExtraLife) _events.Add(new ExtraLife(up.NewLevel, _progress.Lives));
-            if (up.RockSpeedUp) _events.Add(new RockSpeedUp(up.NewLevel));
+            events.Add(new LevelReached(up.NewLevel));
+            if (up.ExtraLife) events.Add(new ExtraLife(up.NewLevel, _progress.Lives));
+            if (up.RockSpeedUp) events.Add(new RockSpeedUp(up.NewLevel));
         }
     }
 
