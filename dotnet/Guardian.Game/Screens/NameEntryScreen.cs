@@ -69,13 +69,14 @@ public sealed class NameEntryScreen(GameServices services) : Screen(services)
         ui.Fill(field, Ui.Field);
         ui.Border(field, _flash > 0 ? Ui.Danger : Ui.A(Ui.Glow, 0.86f));
 
-        float textWidth = mono24.MeasureString(_name).X;
+        // Widths in logical pixels: Ui positions and sizes shapes in logical units, but MeasureString returns window pixels.
+        float textWidth = ui.Width(mono24, _name);
         if (_selectAll && _name.Length > 0)
-            ui.Fill(new Rectangle(229, 262, (int)textWidth, 24), Ui.A(Ui.Teal, 0.45f));
+            ui.Fill(new Rectangle(229, 262, (int)MathF.Ceiling(textWidth), 24), Ui.A(Ui.Teal, 0.45f));
         ui.Text(mono24, _name, 229, 274, Ui.Ink);
 
         if (!_selectAll && _time % CursorPeriod < CursorPeriod / 2f)
-            ui.Fill(new Rectangle((int)(229 + textWidth) + 1, 261, 2, 26), Ui.Glow);
+            ui.Fill(new Rectangle((int)MathF.Round(229 + textWidth) + 1, 261, 2, 26), Ui.Glow);
 
         ui.Text(mono12, $"{_name.Length} / {PilotName.MaxLength}", 575, 310, Ui.Dim, Align.Right);
         ui.Text(mono12, "LETTERS, DIGITS, SPACE", 215, 310, Ui.Dim);
