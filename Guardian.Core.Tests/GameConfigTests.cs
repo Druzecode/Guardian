@@ -5,13 +5,13 @@ public class GameConfigTests
     [Theory]
     [InlineData(-50, 1)]
     [InlineData(0, 1)]
-    [InlineData(499, 1)]
-    [InlineData(500, 2)]   // exact multiples count as the higher level (the original bug fix)
-    [InlineData(999, 2)]
-    [InlineData(1000, 3)]
-    [InlineData(5500, 12)]
+    [InlineData(GameConfig.PointsPerLevel - 1, 1)]
+    [InlineData(GameConfig.PointsPerLevel, 2)]        // exact multiples count as the higher level (the original bug fix)
+    [InlineData(2 * GameConfig.PointsPerLevel - 1, 2)]
+    [InlineData(2 * GameConfig.PointsPerLevel, 3)]
+    [InlineData(11 * GameConfig.PointsPerLevel, 12)]  // level 12 is reached at 11 steps
     [InlineData(100000, 12)]
-    public void LevelForScore_IsScoreOver500PlusOne_CappedAt12(int score, int expected) =>
+    public void LevelForScore_IsScoreOverPointsPerLevelPlusOne_CappedAt12(int score, int expected) =>
         Assert.Equal(expected, GameConfig.LevelForScore(score));
 
     [Theory]
