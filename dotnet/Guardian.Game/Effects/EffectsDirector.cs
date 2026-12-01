@@ -207,7 +207,7 @@ public sealed class EffectsDirector : IDisposable
             bool freeMiss = e is EnemyMissed { Penalty: 0 };
 
             if (r.PerEnemy is { } pe && e is ShipHit) ScheduleWipe(pe);
-            if (r.Flash is { } fl && !freeMiss && !(ReduceEffects && _cfg.ReduceEffects is { ScreenFlash: false })) AddFlash(fl, e);
+            if (r.Flash is { } fl && !freeMiss && !(ReduceEffects && _cfg.ReduceEffects is { ScreenFlash: false })) AddFlash(fl, e, classic);
             if (r.Shake is { } sh && !freeMiss && !(ReduceEffects && !_cfg.ReduceEffects.Shake)) _shake.Trigger(sh.AmplitudePx, sh.DurationMs);
             if (r.Hud is not null)
                 foreach (var h in r.Hud)
@@ -239,7 +239,7 @@ public sealed class EffectsDirector : IDisposable
         _particles.Spawn(def, o.Value, ReduceEffects ? _cfg.ReduceEffects.ParticleScale : 1f);
     }
 
-    private void AddFlash(FlashDef f, GameEvent e)
+    private void AddFlash(FlashDef f, GameEvent e, bool classic)
     {
         Color color = ToColor(ColorRamp.ParseHex(f.Color)) * f.Alpha;
         int s = Assets.Scale(SpriteSet.Modern);

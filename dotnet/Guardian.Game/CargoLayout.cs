@@ -1,3 +1,4 @@
+using Guardian.Core;
 using Microsoft.Xna.Framework;
 
 namespace Guardian.Game;
