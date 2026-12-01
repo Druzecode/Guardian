@@ -8,7 +8,7 @@ namespace Guardian.Game.Effects;
 /// looping <see cref="SoundEffectInstance"/> (DesktopGL's Song type does not play WAV). Any audio failure (no device,
 /// bad file) is swallowed so the game still runs silently.
 /// </summary>
-public sealed class AudioPlayer
+public sealed class AudioPlayer : IDisposable
 {
     private readonly EffectsConfig _config;
     private readonly Dictionary<string, SoundEffect> _effects = [];
@@ -51,7 +51,7 @@ public sealed class AudioPlayer
                 foreach (var list in _voices.Values) StopAll(list);
 
             if (!_voices.TryGetValue(id, out var voices)) _voices[id] = voices = [];
-            voices.RemoveAll(v => v.State == SoundState.Stopped);
+            Prune(voices);
             if (voices.Count >= def.MaxVoices) return;
 
             float vol = (volume ?? 1f) * def.Volume * (classic ? _config.ClassicAudio.VolumeScale : 1f);
@@ -104,10 +104,32 @@ public sealed class AudioPlayer
                 Safe(() => m.Volume = Math.Clamp(def.Volume * (paused ? def.DuckOnPause : 1f), 0f, 1f));
     }
 
+    /// <summary>Releases the native source of every finished voice. Call every frame so none linger.</summary>
+    public void Update()
+    {
+        foreach (var list in _voices.Values) Prune(list);
+    }
+
+    private static void Prune(List<SoundEffectInstance> voices) =>
+        voices.RemoveAll(v =>
+        {
+            if (v.State != SoundState.Stopped) return false;
+            Safe(v.Dispose);
+            return true;
+        });
+
     private static void StopAll(List<SoundEffectInstance> list)
     {
-        foreach (var v in list) Safe(v.Stop);
+        foreach (var v in list) Safe(() => { v.Stop(); v.Dispose(); });
         list.Clear();
+    }
+
+    public void Dispose()
+    {
+        foreach (var list in _voices.Values) StopAll(list);
+        foreach (var m in _music.Values) Safe(() => { m.Stop(); m.Dispose(); });
+        foreach (var fx in _effects.Values) Safe(fx.Dispose);
+        _voices.Clear(); _music.Clear(); _effects.Clear();
     }
 
     private static void Safe(Action a)
