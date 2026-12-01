@@ -334,19 +334,33 @@ public sealed class EffectsDirector : IDisposable
         float pulse = 1f + 0.3f * Math.Clamp(_pipPulse / 0.15f, 0f, 1f);
         for (int i = 0; i < GameConfig.MissesPerLife; i++)
         {
+            // Centred on screen y 512 (world CargoTopY + 12), x 375/395/415 (ui-spec section 1: 12 px pips at 506-518).
             int size = i == filled - 1 ? (int)(12 * pulse) : 12;
-            int cx = GameConfig.PlayfieldWidth / 2 + (i - 1) * 20, cy = GameConfig.CargoTopY - 8;
+            int cx = GameConfig.PlayfieldWidth / 2 + (i - 1) * 20, cy = GameConfig.CargoTopY + 12;
             var r = new Rectangle(cx - size / 2, cy - size / 2, size, size);
-            if (i < filled) sb.Draw(_assets.Pixel, r, new Color(255, 59, 48));
+            if (i < filled)
+            {
+                // Filled: red with a 1 px #FF968C border and a small red glow.
+                var glow = new Rectangle(r.X - 2, r.Y - 2, r.Width + 4, r.Height + 4);
+                sb.Draw(_assets.Pixel, glow, new Color(255, 59, 48, 64));
+                sb.Draw(_assets.Pixel, r, new Color(255, 59, 48));
+                DrawBorder(sb, r, new Color(255, 150, 140));
+            }
             else
             {
-                var dim = new Color(18, 163, 163) * 0.6f;
-                sb.Draw(_assets.Pixel, new Rectangle(r.X, r.Y, r.Width, 1), dim);
-                sb.Draw(_assets.Pixel, new Rectangle(r.X, r.Bottom - 1, r.Width, 1), dim);
-                sb.Draw(_assets.Pixel, new Rectangle(r.X, r.Y, 1, r.Height), dim);
-                sb.Draw(_assets.Pixel, new Rectangle(r.Right - 1, r.Y, 1, r.Height), dim);
+                // Empty: #082C2C at 47% with a 1 px teal border at 55%.
+                sb.Draw(_assets.Pixel, r, new Color(8, 44, 44, 120));
+                DrawBorder(sb, r, new Color(18, 163, 163, 140));
             }
         }
+    }
+
+    private void DrawBorder(SpriteBatch sb, Rectangle r, Color c)
+    {
+        sb.Draw(_assets.Pixel, new Rectangle(r.X, r.Y, r.Width, 1), c);
+        sb.Draw(_assets.Pixel, new Rectangle(r.X, r.Bottom - 1, r.Width, 1), c);
+        sb.Draw(_assets.Pixel, new Rectangle(r.X, r.Y, 1, r.Height), c);
+        sb.Draw(_assets.Pixel, new Rectangle(r.Right - 1, r.Y, 1, r.Height), c);
     }
 
     private void DrawAnim(SpriteBatch sb, Anim a)
@@ -373,14 +387,17 @@ public sealed class EffectsDirector : IDisposable
         }
     }
 
-    /// <summary>Draws floating score text and the level banner (canvas space; call inside a batch with the canvas matrix).</summary>
-    public void DrawHud(SpriteBatch sb, SpriteFontBase small, SpriteFontBase big)
+    /// <summary>
+    /// Draws floating score text (Orbitron 14, rises 24 px over 600 ms) and the level banner (Orbitron 48 with letter-spacing
+    /// 4 and teal glow, "+1 LIFE" in Orbitron 18) at window resolution. Call inside a <see cref="Ui.Begin"/> block.
+    /// </summary>
+    public void DrawHud(Ui ui, UiFonts fonts)
     {
         foreach (var f in _floats)
         {
             float t = f.Age / 0.6f;
-            var color = f.Color * (1f - t);
-            small.DrawText(sb, f.Text, new Vector2(f.Pos.X - 14, f.Pos.Y + GameConfig.PlayfieldTopOffset - 24 * t), color);
+            ui.Text(fonts.Display(14), f.Text, f.Pos.X, f.Pos.Y + GameConfig.PlayfieldTopOffset - 24 * t,
+                Ui.A(f.Color, 1f - t), Align.Center);
         }
 
         // Level banner: fade in 200 ms (scale 0.8 -> 1), hold 900 ms, fade out 300 ms.
@@ -389,15 +406,12 @@ public sealed class EffectsDirector : IDisposable
         {
             float alpha = a < 200f ? a / 200f : a < 1100f ? 1f : 1f - (a - 1100f) / 300f;
             float scale = a < 200f ? 0.8f + 0.2f * (a / 200f) : 1f;
-            if (_banner != "") DrawCentered(sb, big, _banner, 120, Color.White * alpha, scale);
-            if (_bannerLine2 != "") DrawCentered(sb, small, _bannerLine2, 170, _bannerColor2 * alpha, 1f);
+            if (_banner != "")
+                ui.Spaced(fonts.Display((int)Math.Round(48 * scale)), _banner, 395, 120, 4 * scale,
+                    Ui.A(Color.White, alpha), Ui.A(Ui.Glow, 0.14f * alpha));
+            if (_bannerLine2 != "")
+                ui.Text(fonts.Display(18), _bannerLine2, 395, 166, Ui.A(_bannerColor2, alpha), Align.Center);
         }
-    }
-
-    private static void DrawCentered(SpriteBatch sb, SpriteFontBase font, string text, float y, Color color, float scale)
-    {
-        var size = font.MeasureString(text) * scale;
-        font.DrawText(sb, text, new Vector2((GameConfig.ScreenWidth - size.X) / 2f, y), color, scale: new Vector2(scale, scale));
     }
 
     private static Color ToColor(System.Numerics.Vector4 v) => new(v.X, v.Y, v.Z, v.W);

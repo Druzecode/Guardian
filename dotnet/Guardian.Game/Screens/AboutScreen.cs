@@ -40,6 +40,20 @@ public sealed class AboutScreen(GameServices services) : Screen(services)
         }
     }
 
+    /// <summary>Circular 2 px #4FE8E0 ring at 86%, centred on the avatar (fallback until the avatar_ring texture ships).</summary>
+    private static void DrawRing(Ui ui, Rectangle avatar)
+    {
+        const int segments = 360;
+        float cx = avatar.Center.X, cy = avatar.Center.Y, radius = avatar.Width / 2f + 1f;   // ring covers radius 48..50
+        var color = Ui.A(Ui.Glow, 0.86f);
+        for (int i = 0; i < segments; i++)
+        {
+            float a = MathF.Tau * i / segments;
+            int x = (int)MathF.Round(cx + MathF.Cos(a) * radius), y = (int)MathF.Round(cy + MathF.Sin(a) * radius);
+            ui.Fill(new Rectangle(x - 1, y - 1, 2, 2), color);
+        }
+    }
+
     public override void Draw(Ui ui)
     {
         var fonts = Services.Fonts;
@@ -62,8 +76,7 @@ public sealed class AboutScreen(GameServices services) : Screen(services)
             ui.Fill(avatar, Ui.A(Ui.Teal, 0.6f));
             ui.Text(fonts.Display(40), "D", avatar.Center.X, avatar.Center.Y, Ui.Ink, Align.Center);
         }
-        ui.Border(new Rectangle(193, 215, 100, 100), Ui.Glow);
-        ui.Border(new Rectangle(194, 216, 98, 98), Ui.Glow);
+        DrawRing(ui, avatar);
 
         ui.Text(mono12, "CREDITS", 315, 233, Ui.Dim);
         ui.Text(fonts.Display(20), "Druzecode", 315, 259, Ui.Ink);

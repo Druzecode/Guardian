@@ -78,11 +78,7 @@ public sealed class GameplayScreen : Screen
 
         ui.Begin(_set);
         Hud.Draw(ui, Services.Fonts, Services.Effects, _sim, _pilot);
-        ui.End();
-
-        // Floating score text and level banner from the effects director (logical units, see Ui.BeginLogical).
-        ui.BeginLogical(_set);
-        Services.Effects.DrawHud(ui.Batch, Services.Fonts.LogicalMono(18), Services.Fonts.LogicalDisplay(40));
+        Services.Effects.DrawHud(ui, Services.Fonts);   // floating score text and level banner
         ui.End();
     }
 
