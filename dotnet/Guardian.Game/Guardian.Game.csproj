@@ -28,8 +28,9 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Runtime-loaded art and fonts (Texture2D.FromStream / FontStashSharp), copied next to the exe. -->
-    <None Include="Content\Textures\classic\*.png;Content\Textures\modern\*.png;Content\Textures\fx\*.png;Content\Fonts\**\*.ttf;Content\Fonts\**\OFL.txt;Content\Audio\*.wav;Content\Data\*.json">
+    <None Include="Content\**\*.png;Content\**\*.ttf;Content\**\OFL.txt;Content\**\*.wav;Content\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
   </ItemGroup>
   <ItemGroup>
