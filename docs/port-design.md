@@ -31,6 +31,15 @@ Enemy table and roll rules; point values; miss penalty 2x; 3 misses = a life (co
 - **Hit-testing mode** (`GameOptions.Collision`, one flag): `Original` uses `OriginalCollision` (coarse, one-sided shot test, one hit per tick). `PreciseAabb` (default) uses rectangle overlap of the real hitboxes, sprite size minus `EnemyDefinition.Inset` (zero for now), allows several hits per tick, and still uses the 40 px split-half height.
 - High scores: JSON, created if missing, safe on short or corrupt files, one-time `scores.xml` import.
 
+## Ship movement (modern)
+
+Precise mode only; `CollisionMode.Original` keeps the original 15 px / 46.875 ms steps with no acceleration.
+- **Base speed:** 5 px per 15.625 ms tick (`GameConfig.PreciseShipStepPx`, `PreciseShipTimerMs`), so 320 px/s, the original's speed in finer steps.
+- **Press:** a new direction moves one step (5 px) at once. The hold timer starts on the next update.
+- **Acceleration:** after the direction is held for `ShipAccelDelayMs` (350), the speed multiplier ramps linearly from 1.0 to `ShipAccelMaxMultiplier` (2.0) over `ShipAccelRampMs` (450), then stays at 2.0.
+- **Reset:** the multiplier and hold timer reset when the key is released, the direction changes, the ship dies or respawns. Pause freezes the hold timer.
+- **Integration:** the position is a sub-pixel `double` (speed x dt per update) clamped to 11..701 for the left edge. `Ship.Move` is that value rounded, for drawing, collision and shot position.
+
 ## Edge behaviour (pinned by tests)
 - **Big rock hit:** raises both `EnemyDestroyed` (15 points) and `RockSplit` from the same hit.
 - **Two shots in flight:** with the original timings this cannot happen. A shot lives about 281 ms (18 ticks of 15.625 ms); the next shot comes 312.5 ms or more after the last (cooldown 312.5 ms, repeat 406.25 ms). `FireCadenceTests` documents it. "Several shots scoring in one tick" (Precise) and "one scoring shot per tick" (Original) therefore only matter if the timings change.

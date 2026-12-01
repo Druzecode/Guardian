@@ -9,7 +9,7 @@ public readonly record struct HitInset(int Left, int Top, int Right, int Bottom)
 /// <summary>Player ship. World coordinates (see <see cref="GameConfig.PlayfieldHeight"/>); integer pixels, as in the original.</summary>
 public sealed class Ship
 {
-    /// <summary>Offset from centre, always a multiple of <see cref="GameConfig.ShipStepPx"/> (original <c>move</c>).</summary>
+    /// <summary>Offset from centre (original <c>move</c>). Original mode: a multiple of <see cref="GameConfig.ShipStepPx"/>. Precise mode: the sub-pixel position rounded.</summary>
     public int Move { get; internal set; }
 
     /// <summary>Left edge: <see cref="GameConfig.ShipLeft"/>.</summary>
