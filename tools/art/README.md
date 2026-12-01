@@ -1,6 +1,6 @@
 # tools/art - Guardian asset pipeline
 
-Regenerates every PNG under `dotnet/Guardian.Game/Content/Textures/` from the original BMPs in the repo root. Output is deterministic (fixed seed), so re-running produces identical files.
+Regenerates every PNG under `Guardian.Game/Content/Textures/` from the original BMPs in `Original/`. Output is deterministic (fixed seed), so re-running produces identical files.
 
 ```
 pip install -r tools/art/requirements.txt   # Pillow only (no numpy)

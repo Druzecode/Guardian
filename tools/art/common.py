@@ -9,8 +9,9 @@ from collections import deque
 
 from PIL import Image
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-CONTENT = os.path.join(ROOT, "dotnet", "Guardian.Game", "Content")
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))   # repo root
+ORIGINAL = os.path.join(ROOT, "Original")          # the C++ game: its BMPs are the source art
+CONTENT = os.path.join(ROOT, "Guardian.Game", "Content")
 TEX = os.path.join(CONTENT, "Textures")
 CLASSIC_DIR = os.path.join(TEX, "classic")
 MODERN_DIR = os.path.join(TEX, "modern")
@@ -53,12 +54,12 @@ def ensure(path):
 
 
 def load_bmp(filename):
-    return Image.open(os.path.join(ROOT, filename)).convert("RGB")
+    return Image.open(os.path.join(ORIGINAL, filename)).convert("RGB")
 
 
 def bitmap_size(name):
     """Size of the original BMP behind sprite `name` (read from the file)."""
-    return Image.open(os.path.join(ROOT, SPRITES[name][0])).size
+    return Image.open(os.path.join(ORIGINAL, SPRITES[name][0])).size
 
 
 def source_rect(name, scale):

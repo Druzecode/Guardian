@@ -1,6 +1,6 @@
 # Guardian .NET port: simulation design
 
-API skeleton: `dotnet/Guardian.Core/Simulation/` (`GameSimulation`, `Ship`/`Enemy`/`Shot`, `GameEvent` records, `IRandomSource`, `IHighScoreTable`). Rules reference: `docs/gameplay-reference.md`. Constants: `GameConfig`.
+API skeleton: `Guardian.Core/Simulation/` (`GameSimulation`, `Ship`/`Enemy`/`Shot`, `GameEvent` records, `IRandomSource`, `IHighScoreTable`). Rules reference: `docs/gameplay-reference.md`. Constants: `GameConfig`.
 
 ## Timing
 

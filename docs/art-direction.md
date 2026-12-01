@@ -1,7 +1,7 @@
 # Guardian – Art Direction Spec (.NET / MonoGame port)
 
-Status: **revision 2 (task D3)**, applying the Lead Developer's review `review-L2.md` section 1 against 506f26e. Assets from D2 exist (`dotnet/Guardian.Game/Content/`, built by `tools/art/`). Source citations below were re-checked against the C++ files.
-Inputs: `CLAUDE.md`, `docs/design-discovery.md`, `docs/build-plan.md`, and the original BMPs in the repo root (inspected: sizes, palettes and a contact sheet of every used sprite).
+Status: **revision 2 (task D3)**, applying the Lead Developer's review `review-L2.md` section 1 against 506f26e. Assets from D2 exist (`Guardian.Game/Content/`, built by `tools/art/`). Source citations below were re-checked against the C++ files.
+Inputs: `CLAUDE.md`, `docs/design-discovery.md`, `docs/build-plan.md`, and the original BMPs in `Original/` (inspected: sizes, palettes and a contact sheet of every used sprite).
 
 ## 0. Decisions this spec builds on
 
@@ -275,7 +275,7 @@ Covered in section 4: a centred banner below the HUD (y≈120).
 ### 5.2 Folder structure
 
 ```
-dotnet/Guardian.Game/Content/
+Guardian.Game/Content/
   Content.mgcb
   Textures/
     modern/          # 2x textures, drawn at logical size
