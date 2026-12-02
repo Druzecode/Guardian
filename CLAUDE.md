@@ -60,9 +60,11 @@ A C# / MonoGame DesktopGL (net10.0) port of the game. The C++ original (now in `
 dotnet build Guardian.sln
 dotnet test  Guardian.sln
 dotnet run --project Guardian.Game
-.\publish.ps1            # Release win-x64 self-contained single file -> bin\dotnet\ (-FrameworkDependent for a small build)
+.\publish.ps1 -Runtime win-x64   # self-contained folder -> bin\publish\win-x64\ (-Runtime linux-x64 | osx-x64 | osx-arm64)
 ```
-`scores.json` (imported once from a `scores.xml` next to the exe) and `settings.json` (last pilot name) are written next to the exe.
+Release: pushing a `v*` tag runs `.github/workflows/release.yml` (tests, four runtimes, zip for Windows and tar.gz for the rest, GitHub Release with `docs/release-notes.md` as the body if it exists).
+Saves: `scores.json` and `settings.json` live in `Environment.GetFolderPath(SpecialFolder.ApplicationData)/Guardian/` (`%AppData%\Guardian` on Windows, `~/.config/Guardian` on Linux and macOS; .NET resolves ApplicationData to `~/.config` on macOS too). If that folder is empty, the exe folder is used. `UserData.MigrateFromExeFolder` copies an older file from next to the exe once. The one-time `scores.xml` import still reads next to the exe.
+Music: `Audio/music_guardian.ogg` plays through `MediaPlayer` (looping `Song`). If the OGG is missing or unreadable, the game runs with no music; it does not crash. (The WAV was removed, so there is no WAV fallback.)
 
 **Asset pipelines** (Python 3 + Pillow, run from the repo root): `python tools/art/build_all.py` regenerates `Guardian.Game/Content/Textures/{classic,modern,fx}` from the original BMPs in `Original/` and checks sizes (see `tools/art/README.md`). `tools/audio/make_sounds.py` generates the extra sound effects in `Guardian.Game/Content/Audio/`.
 

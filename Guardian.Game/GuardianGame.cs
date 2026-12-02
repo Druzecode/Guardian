@@ -38,11 +38,13 @@ public class GuardianGame : Microsoft.Xna.Framework.Game
         _ui = new Ui(_spriteBatch, assets, fonts);
 
         // scores.json lives next to the exe; the original scores.xml is imported once if the JSON is missing.
-        string scoresPath = Path.Combine(AppContext.BaseDirectory, "scores.json");
+        // Saves live in the per-user folder; files from older builds next to the exe are copied there once.
+        UserData.MigrateFromExeFolder("scores.json");
+        UserData.MigrateFromExeFolder("settings.json");
         string legacyPath = Path.Combine(AppContext.BaseDirectory, "scores.xml");
         var effects = new Effects.EffectsDirector(GraphicsDevice, assets, Path.Combine(AppContext.BaseDirectory, "Content"));
-        _services = new GameServices(assets, fonts,JsonHighScoreTable.Load(scoresPath, legacyPath),
-            PilotSettings.Load(), effects, Exit);
+        _services = new GameServices(assets, fonts, JsonHighScoreTable.Load(UserData.FileIn("scores.json"), legacyPath),
+            PilotSettings.Load(UserData.FileIn("settings.json")), effects, Exit);
 
         Window.TextInput += OnTextInput;
         _screens.Push(new TitleScreen(_services));
