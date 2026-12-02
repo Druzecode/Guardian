@@ -22,6 +22,9 @@ jobs:
       - name: Test
         run: dotnet test Guardian.sln --nologo
 
+      - name: Install archive tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zip
+
       - name: Publish and package
         shell: bash
         run: |
@@ -41,7 +44,10 @@ jobs:
               tar -czf "dist/$NAME.tar.gz" -C stage "$NAME"
             fi
           done
+          # Checksums for every archive (not for this file itself), so downloads can be verified.
+          (cd dist && sha256sum Guardian-* > SHA256SUMS.txt)
           ls -l dist
+          cat dist/SHA256SUMS.txt
 
       - name: Check for release notes
         id: notes
@@ -54,6 +60,7 @@ jobs:
         with:
           files: dist/*
           body_path: docs/release-notes.md
+          fail_on_unmatched_files: true
 
       - name: Create release
         if: steps.notes.outputs.present == 'false'
