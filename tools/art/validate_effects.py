@@ -53,8 +53,11 @@ def main():
             errs.append(f"classicFrames {fid}: frameMs/textures length differ")
 
     for sid, s in data["sounds"].items():
-        if not os.path.isfile(os.path.join(CONTENT, s["file"])):
-            errs.append(f"sound {sid}: {s['file']} not found")
+        path = os.path.join(CONTENT, s["file"])
+        # The game plays "<name>.ogg" when it exists and falls back to the listed file (AudioPlayer), so the music
+        # may ship as OGG only.
+        if not (os.path.isfile(path) or os.path.isfile(os.path.splitext(path)[0] + ".ogg")):
+            errs.append(f"sound {sid}: {s['file']} (or its .ogg) not found")
 
     if sorted(data["events"]) != sorted(EVENTS):
         errs.append(f"events differ from GameEvents.cs: {sorted(set(data['events']) ^ set(EVENTS))}")
