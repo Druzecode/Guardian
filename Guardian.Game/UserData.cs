@@ -6,8 +6,16 @@ namespace Guardian.Game;
 /// </summary>
 public static class UserData
 {
-    public static string Folder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Guardian");
+    /// <summary>
+    /// The per-user folder. If the platform gives no ApplicationData folder, the exe folder is used so saves still work.
+    /// </summary>
+    public static string Folder { get; } = ResolveFolder();
+
+    private static string ResolveFolder()
+    {
+        string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        return string.IsNullOrWhiteSpace(appData) ? AppContext.BaseDirectory : Path.Combine(appData, "Guardian");
+    }
 
     public static string FileIn(string name) => Path.Combine(Folder, name);
 
@@ -20,14 +28,18 @@ public static class UserData
         string old = Path.Combine(AppContext.BaseDirectory, name);
         string target = FileIn(name);
         if (File.Exists(target) || !File.Exists(old)) return;
+        string temp = target + ".migrating";
         try
         {
+            // Copy under a temporary name, then rename, so a half-written copy never counts as migrated.
             Directory.CreateDirectory(Folder);
-            File.Copy(old, target);
+            File.Copy(old, temp, overwrite: true);
+            File.Move(temp, target, overwrite: false);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
-            // Leave the old file where it is.
+            // Migration is best effort: leave the old file where it is and start without it.
+            try { if (File.Exists(temp)) File.Delete(temp); } catch (Exception) { /* ignore */ }
         }
     }
 }

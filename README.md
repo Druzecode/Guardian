@@ -27,7 +27,7 @@ Download the archive for your system from the GitHub Releases page and unzip it 
 - **macOS:** the download is quarantined. Either run `xattr -dr com.apple.quarantine <folder>` once, or right-click `Guardian.Game` and choose **Open**.
 - **Linux:** run `./Guardian.Game` from the folder. If it will not start, make it executable with `chmod +x Guardian.Game`.
 
-Keep the `Content` folder next to the executable. Scores and your last pilot name are saved per user: `%AppData%\Guardian` on Windows, `~/.config/Guardian` on Linux and macOS.
+Keep the `Content` folder next to the executable. Scores and your last pilot name are saved per user: `%AppData%\Guardian` on Windows, and `~/.config/Guardian` on Linux and macOS (.NET resolves the ApplicationData folder to `~/.config` on macOS too).
 
 ## Build and run: .NET port
 
