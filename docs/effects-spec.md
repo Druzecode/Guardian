@@ -95,11 +95,11 @@ The three originals were copied byte-for-byte from `Original/` into `Guardian.Ga
 | `sfx_level_up.wav` | **new** (synthesised) | PCM 8-bit, mono, 11025 Hz | 0.55 s | 6.2 KB | `LevelReached` (modern mode): rising C-E-G-C arpeggio, pulse wave |
 | `sfx_extra_life.wav` | **new** | PCM 8-bit, mono, 11025 Hz | 0.56 s | 6.2 KB | `ExtraLife`: fast bright six-note run on a narrow pulse |
 | `sfx_game_over.wav` | **new** | PCM 8-bit, mono, 11025 Hz | 1.03 s | 11.4 KB | `GameOver`: slow descending G-E-C then a low drone with noise rumble |
-| `music_guardian.wav` | `Guardian Music.wav` | PCM 16-bit, stereo, 44100 Hz | 143.6 s | 25.3 MB | looping background music, starts on new game, stops on `GameOver`, ducked to 30% while paused |
+| `music_guardian.ogg` | `Guardian Music.wav` (converted) | Ogg Vorbis (quality 5), stereo, 44100 Hz | 143.6 s | **2.5 MB** (the 25.3 MB WAV was removed from the shipped content) | looping background music, starts on new game, stops on `GameOver`, ducked to 30% while paused |
 
 Notes for the implementer:
 - The two effects are low-fidelity 8-bit/11 kHz by design (2001). Don't resample or filter them; MGCB's SoundEffect importer keeps the rate. The shot (0.35 s) is longer than the fire repeat, so overlaps happen: `maxVoices` 3 for the shot, 4 for the hit.
-- The music is large; import it with the **Song** processor (streamed, not loaded into memory). The file is also in `Original/`, and git stores identical content once.
+- The music ships as OGG to keep the download small (25.3 MB → 2.5 MB). `effects.json` still lists `Audio/music_guardian.wav`; `AudioPlayer` swaps the extension to `.ogg` and falls back to the WAV if the OGG is missing. The original uncompressed track is still in `Original/Guardian Music.wav`. Regenerate the OGG with `tools/audio/make_music_ogg.py` (needs `soundfile`, installed in a throwaway venv, see the script header; it streams in blocks because encoding the whole file in one write crashes libsndfile on Windows). The decoded OGG matches the WAV's length and level (RMS 0.098 vs 0.099).
 - The original played all effects through one `PlaySound(..., SND_ASYNC)` channel, so a new sound cut the previous one. Modern mode allows overlap; classic mode sets `singleVoice`.
 
 ### Events with no sound (flagged)
