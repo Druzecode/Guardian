@@ -19,6 +19,16 @@ Screenshots and mockups are in `docs/art-preview/` (`contact_sheet.png`, `ui/`).
 | F2 | Classic / modern sprites (.NET port) |
 | Enter | Choose a menu item or play again |
 
+## Download and play
+
+Download the archive for your system from the GitHub Releases page and unzip it (Windows: `.zip`; Linux and macOS: `.tar.gz`). Then run the game:
+
+- **Windows:** run `Guardian.Game.exe`. SmartScreen will say "Windows protected your PC" because the build is unsigned. Click **More info**, then **Run anyway**.
+- **macOS:** the download is quarantined. Either run `xattr -dr com.apple.quarantine <folder>` once, or right-click `Guardian.Game` and choose **Open**.
+- **Linux:** run `./Guardian.Game` from the folder. If it will not start, make it executable with `chmod +x Guardian.Game`.
+
+Keep the `Content` folder next to the executable. Scores and your last pilot name are saved per user: `%AppData%\Guardian` on Windows, `~/.config/Guardian` on Linux and macOS.
+
 ## Build and run: .NET port
 
 Needs the .NET SDK (10 or later). If `dotnet` is not on your PATH, use `"C:\Program Files\dotnet\dotnet.exe"`. Run these from the repo root.
@@ -27,10 +37,10 @@ Needs the .NET SDK (10 or later). If `dotnet` is not on your PATH, use `"C:\Prog
 dotnet build Guardian.sln
 dotnet test  Guardian.sln
 dotnet run --project Guardian.Game
-.\publish.ps1        # single-file Release build in bin\dotnet\
+.\publish.ps1 -Runtime win-x64   # self-contained folder in bin\publish\win-x64\ (also linux-x64, osx-x64, osx-arm64)
 ```
 
-High scores (`scores.json`) and your last pilot name (`settings.json`) are saved next to the exe.
+High scores (`scores.json`) and your last pilot name (`settings.json`) are saved in `%AppData%\Guardian` (Windows) or `~/.config/Guardian` (Linux and macOS).
 
 ## Build and run: original C++ game
 
