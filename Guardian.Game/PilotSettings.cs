@@ -16,17 +16,19 @@ public static class PilotName
 /// <summary>Remembers the last pilot name in <c>settings.json</c> next to the exe. Read and write failures are ignored: the name is only a convenience.</summary>
 public sealed class PilotSettings
 {
-    private static readonly string FilePath = Path.Combine(AppContext.BaseDirectory, "settings.json");
+    private readonly string _path;
+
+    private PilotSettings(string path) => _path = path;
 
     public string LastPilot { get; private set; } = "";
 
-    public static PilotSettings Load()
+    public static PilotSettings Load(string path)
     {
-        var settings = new PilotSettings();
+        var settings = new PilotSettings(path);
         try
         {
-            if (File.Exists(FilePath))
-                settings.LastPilot = PilotName.Clean(JsonSerializer.Deserialize<Saved>(File.ReadAllText(FilePath))?.LastPilot);
+            if (File.Exists(path))
+                settings.LastPilot = PilotName.Clean(JsonSerializer.Deserialize<Saved>(File.ReadAllText(path))?.LastPilot);
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -40,7 +42,8 @@ public sealed class PilotSettings
         LastPilot = name;
         try
         {
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(new Saved(name)));
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path, JsonSerializer.Serialize(new Saved(name)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

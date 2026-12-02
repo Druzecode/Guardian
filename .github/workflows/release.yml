@@ -1,0 +1,63 @@
+name: Release
+
+# Runs when a version tag (v1.2.3) is pushed: tests, self-contained builds for four runtimes, one archive each, a GitHub Release.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test Guardian.sln --nologo
+
+      - name: Publish and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          mkdir -p dist stage
+          for RID in win-x64 linux-x64 osx-x64 osx-arm64; do
+            dotnet publish Guardian.Game/Guardian.Game.csproj -c Release -r "$RID" --self-contained true \
+              -o "bin/publish/$RID" --nologo
+            NAME="Guardian-${TAG}-${RID}"
+            rm -rf "stage/$NAME"
+            cp -r "bin/publish/$RID" "stage/$NAME"
+            if [ "$RID" = "win-x64" ]; then
+              (cd stage && zip -qr "../dist/$NAME.zip" "$NAME")
+            else
+              # tar keeps the executable bit on Linux and macOS binaries.
+              tar -czf "dist/$NAME.tar.gz" -C stage "$NAME"
+            fi
+          done
+          ls -l dist
+
+      - name: Check for release notes
+        id: notes
+        run: |
+          if [ -f docs/release-notes.md ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Create release with notes
+        if: steps.notes.outputs.present == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body_path: docs/release-notes.md
+
+      - name: Create release
+        if: steps.notes.outputs.present == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

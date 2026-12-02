@@ -1,7 +1,10 @@
-# Publishes the .NET port to bin\dotnet\ (Release, win-x64, self-contained single file).
-# Content\ (textures, fonts, audio, effects.json) is copied next to Guardian.Game.exe.
-# Usage: .\publish.ps1 [-FrameworkDependent]
-param([switch]$FrameworkDependent)
+# Publishes Guardian as a self-contained folder for one runtime (default win-x64).
+# Output: bin\publish\<runtime>\ holds Guardian.Game (the executable), its native libraries and Content\ beside it.
+# Usage: .\publish.ps1 [-Runtime win-x64|linux-x64|osx-x64|osx-arm64]
+param(
+    [ValidateSet('win-x64', 'linux-x64', 'osx-x64', 'osx-arm64')]
+    [string]$Runtime = 'win-x64'
+)
 $ErrorActionPreference = 'Stop'
 
 # dotnet is not always on PATH; fall back to the default install location.
@@ -9,17 +12,11 @@ $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 if (-not $dotnet) { $dotnet = 'C:\Program Files\dotnet\dotnet.exe' }
 
 $root = $PSScriptRoot
-$out = Join-Path $root 'bin\dotnet'
-$publishArgs = @('publish', (Join-Path $root 'Guardian.Game\Guardian.Game.csproj'),
-    '-c', 'Release', '-r', 'win-x64', '-o', $out, '--nologo')
-if ($FrameworkDependent) {
-    $publishArgs += @('--self-contained', 'false')
-} else {
-    # Native SDL2/OpenAL libraries are bundled inside the single file and extracted at start-up.
-    $publishArgs += @('--self-contained', 'true', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true')
-}
-& $dotnet @publishArgs
+$out = Join-Path $root "bin\publish\$Runtime"
+$project = Join-Path $root 'Guardian.Game\Guardian.Game.csproj'
+
+& $dotnet publish $project -c Release -r $Runtime --self-contained true -o $out --nologo
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "`nPublished to $out"
-Write-Host "Run: $out\Guardian.Game.exe   (scores.json and settings.json are written next to the exe)"
+Write-Host "`nPublished $Runtime to $out"
+Write-Host "Run: $out\Guardian.Game.exe (Windows) or $out/Guardian.Game (Linux, macOS)"
