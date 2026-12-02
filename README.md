@@ -54,6 +54,25 @@ Guardian.exe
 
 Run it from inside `bin\x64`: it loads its sound, scores and help files from the current folder. The prebuilt copy is in `Original/Game/`.
 
+## Making a release
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) when a version tag is pushed.
+
+1. Make sure `main` has everything you want to ship and the tests pass (`dotnet test Guardian.sln`).
+2. Optionally update `docs/release-notes.md`; it becomes the release description.
+3. Tag `main` and push the tag:
+
+   ```
+   git checkout main
+   git pull
+   git tag -a v2.0.0 -m "Guardian 2.0.0"
+   git push origin v2.0.0
+   ```
+
+The workflow runs the tests, publishes self-contained builds for `win-x64`, `linux-x64`, `osx-x64` and `osx-arm64`, packages them (zip for Windows, tar.gz for the rest), adds `SHA256SUMS.txt`, and creates the GitHub Release. Watch it in the repo's **Actions** tab. Builds are not code-signed yet (see `docs/code-signing.md`).
+
+If a release fails, delete the tag (`git tag -d v2.0.0` and `git push origin :refs/tags/v2.0.0`), fix the problem on `main`, and tag again.
+
 ## More
 
 `CLAUDE.md` has the architecture of both versions. Design notes are in `docs/`. Art and audio generators are in `tools/`.
