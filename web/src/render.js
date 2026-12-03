@@ -18,14 +18,98 @@ const rgba = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 const PANEL = (a) => `rgba(6,10,26,${a})`;   // #060A1A
+const RED = Object.freeze({ x: 1, y: 59 / 255, z: 48 / 255 });   // #FF3B30, lost-life tint (EffectsDirector.LifeTint)
 const MONO = '"Share Tech Mono", Consolas, monospace';
 const DISPLAY = '"Orbitron", "Segoe UI", sans-serif';
 const mono = (px) => `${px}px ${MONO}`;
 const display = (px) => `700 ${px}px ${DISPLAY}`;
 
+// Texture names by folder. All names are unique across folders, so the image map is flat.
 const TEXTURES = Object.freeze({
   modern: ['ship', 'shot', 'cargo_ship', 'enemy_rock_small', 'enemy_rock_big', 'enemy_comet', 'enemy_alien', 'hud_ship_icon'],
+  fx: ['fx_glow', 'fx_spark', 'fx_smoke', 'fx_ring', 'fx_debris_a', 'fx_debris_b', 'fx_debris_c'],
 });
+
+const makeCanvas = (w, h) => {
+  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w, h);
+  return Object.assign(document.createElement('canvas'), { width: w, height: h });
+};
+
+// Pre-tinted copies of (texture, source rect, colour), built once and reused, so drawing a tinted sprite is one
+// drawImage (no per-frame compositing). Colours are quantised to 16 levels per channel, which bounds the cache
+// while ramps animate; white needs no copy. Alpha is applied at draw time with globalAlpha.
+class TintCache {
+  constructor(maxEntries = 600) {
+    this.map = new Map();
+    this.max = maxEntries;
+    this.ids = new WeakMap();
+    this.nextId = 1;
+  }
+
+  // color: {x, y, z} in 0..1. Returns a canvas, or the image itself for white.
+  get(img, sx, sy, sw, sh, color) {
+    const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 15);
+    const r = q(color.x), g = q(color.y), b = q(color.z);
+    if (r === 15 && g === 15 && b === 15 && sx === 0 && sy === 0 && sw === img.naturalWidth && sh === img.naturalHeight) return img;
+    let id = this.ids.get(img);
+    if (!id) { id = this.nextId++; this.ids.set(img, id); }
+    const key = `${id}|${sx},${sy},${sw},${sh}|${r},${g},${b}`;
+    let c = this.map.get(key);
+    if (c) return c;
+    if (this.map.size >= this.max) this.map.clear();   // crude bound; refills within a frame or two
+    c = makeCanvas(Math.max(1, Math.round(sw)), Math.max(1, Math.round(sh)));
+    const x = c.getContext('2d');
+    x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    if (r !== 15 || g !== 15 || b !== 15) {
+      // Multiply the colour in, then restore the sprite's own alpha mask.
+      x.globalCompositeOperation = 'multiply';
+      x.fillStyle = `rgb(${r * 17},${g * 17},${b * 17})`;
+      x.fillRect(0, 0, c.width, c.height);
+      x.globalCompositeOperation = 'destination-in';
+      x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    }
+    this.map.set(key, c);
+    return c;
+  }
+}
+
+// Glowing, letter-spaced text rendered once into an offscreen canvas at the current device scale, then drawn as an
+// image (shadowBlur is expensive to redraw every frame). Re-rendered only when the text or the scale changes.
+class GlowTextCache {
+  constructor(maxEntries = 32) {
+    this.map = new Map();
+    this.max = maxEntries;
+  }
+
+  // Returns { canvas, w, h } (w, h in logical px; the text's centre is the canvas centre).
+  get(pxScale, s, font, spacing, color, glow, blur) {
+    const scale = Math.max(0.25, Math.round(pxScale * 4) / 4);
+    const key = `${scale}|${s}|${font}|${spacing}|${color}|${glow}|${blur}`;
+    let e = this.map.get(key);
+    if (e) return e;
+    if (this.map.size >= this.max) this.map.clear();
+    const probe = makeCanvas(1, 1).getContext('2d');
+    probe.font = font;
+    const chars = [...s];
+    const widths = chars.map((ch) => probe.measureText(ch).width);
+    const textW = widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chars.length - 1);
+    const fontPx = Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 16);
+    const margin = blur * 2 + 2;
+    const w = textW + 2 * margin, h = fontPx * 1.4 + 2 * margin;
+    const canvas = makeCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
+    const c = canvas.getContext('2d');
+    c.scale(scale, scale);
+    c.font = font;
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    if (glow) { c.shadowColor = glow; c.shadowBlur = blur * scale; }   // shadowBlur ignores the transform
+    let x = margin;
+    chars.forEach((ch, i) => { c.fillText(ch, x, h / 2); x += widths[i] + spacing; });
+    e = { canvas, w, h };
+    this.map.set(key, e);
+    return e;
+  }
+}
 const MODERN_SCALE = 2;   // texture px per logical px (Assets.Scale)
 
 // Ui.EnemySprite
@@ -37,12 +121,12 @@ const ENEMY_SPRITE = Object.freeze({
 // settles when all have loaded or failed. A missing or unloaded texture is skipped when drawing.
 function loadTextures(base = 'assets/textures/') {
   const images = {};
-  const jobs = TEXTURES.modern.map((name) => new Promise((resolve) => {
+  const jobs = Object.entries(TEXTURES).flatMap(([folder, names]) => names.map((name) => new Promise((resolve) => {
     const img = new Image();
     img.onload = img.onerror = () => resolve();
-    img.src = `${base}modern/${name}.png`;
+    img.src = `${base}${folder}/${name}.png`;
     images[name] = img;
-  }));
+  })));
   return { images, ready: Promise.all(jobs) };
 }
 
@@ -81,6 +165,82 @@ class Renderer {
     this.ctx = ctx;
     this.images = images;
     this.backdrop = new Backdrop();
+    this.tints = new TintCache();
+    this.glowTexts = new GlowTextCache();
+  }
+
+  // Device pixels per logical pixel under the current transform (DPR x letterbox scale).
+  get pxScale() {
+    return this.ctx.getTransform().a;
+  }
+
+  // --- cached effects drawing ---------------------------------------------------------------------------------------
+
+  // A sprite (2x modern texture cropped to sw x sh logical) tinted by color ({x,y,z} 0..1) at alpha, optionally
+  // additive. Used for flashes and the lives-icon tint.
+  tintedSprite(name, sw, sh, x, y, w, h, color, alpha, additive = false) {
+    const img = this.images[name];
+    if (!img || !img.naturalWidth || alpha <= 0) return;
+    const src = this.tints.get(img, 0, 0, sw * MODERN_SCALE, sh * MODERN_SCALE, color);
+    const c = this.ctx;
+    c.save();
+    c.globalAlpha = Math.min(1, alpha);
+    if (additive) c.globalCompositeOperation = 'lighter';
+    if (src === img) c.drawImage(img, 0, 0, sw * MODERN_SCALE, sh * MODERN_SCALE, x, y, w, h);
+    else c.drawImage(src, x, y, w, h);
+    c.restore();
+  }
+
+  // One particle (EffectsDirector.DrawParticles): centred, rotated, scale x the texture's logical size (texture / 2),
+  // tinted by its ramp colour. Additive particles use 'lighter' (SourceAlpha, One).
+  particle(p, additive) {
+    const img = this.images[p.textureName];
+    if (!img || !img.naturalWidth) return;
+    const col = p.color;
+    if (col.w <= 0.004) return;
+    const src = this.tints.get(img, 0, 0, img.naturalWidth, img.naturalHeight, col);
+    const s = p.scale * 0.5;
+    const w = img.naturalWidth * s, h = img.naturalHeight * s;
+    const c = this.ctx;
+    c.save();
+    c.globalAlpha = Math.min(1, col.w);
+    if (additive) c.globalCompositeOperation = 'lighter';
+    c.translate(p.position.x, p.position.y);
+    const angle = p.angle;
+    if (angle) c.rotate(angle);
+    c.drawImage(src, -w / 2, -h / 2, w, h);
+    c.restore();
+  }
+
+  // Glowing spaced text centred on (cx, cy), from the offscreen cache. scale: extra draw scale (banner pop-in).
+  glowText(s, cx, cy, font, spacing, color, glow, blur, alpha = 1, scale = 1) {
+    if (!s) return;
+    const e = this.glowTexts.get(this.pxScale, s, font, spacing, color, glow, blur);
+    const c = this.ctx;
+    const w = e.w * scale, h = e.h * scale;
+    if (alpha < 1) { c.save(); c.globalAlpha = Math.max(0, alpha); }
+    c.drawImage(e.canvas, cx - w / 2, cy - h / 2, w, h);
+    if (alpha < 1) c.restore();
+  }
+
+  // Level banner (ui-spec §1): "LEVEL n" Orbitron 48, letter-spacing 4, teal glow, at (395, 120); second line
+  // Orbitron 18 at (395, 166).
+  banner(line1, line2, color2, alpha, scale) {
+    if (line1) this.glowText(line1, 395, 120, display(48), 4, COLORS.ink, rgba(COLORS.glow, 0.7), 14, alpha, scale);
+    if (line2) {
+      const c = this.ctx;
+      c.save(); c.globalAlpha = Math.max(0, alpha);
+      this.text(line2, 395, 166, display(18), color2, 'center');
+      c.restore();
+    }
+  }
+
+  // Floating score: Orbitron 14, centred.
+  floatingText(s, x, y, color, alpha) {
+    const c = this.ctx;
+    c.save(); c.globalAlpha = Math.max(0, alpha);
+    this.text(s, x, y, display(14), color, 'center');
+    c.restore();
   }
 
   // --- primitives -------------------------------------------------------------------------------------------------
@@ -110,17 +270,6 @@ class Renderer {
 
   width(s, font) { this.ctx.font = font; return this.ctx.measureText(s).width; }
 
-  // Ui.Spaced: centred, extra letter spacing, optional glow behind it.
-  spaced(s, cx, cy, font, spacing, color, glow = null) {
-    const c = this.ctx;
-    c.font = font;
-    const widths = [...s].map((ch) => c.measureText(ch).width);
-    let x = cx - (widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, s.length - 1)) / 2;
-    c.save();
-    if (glow) { c.shadowColor = glow; c.shadowBlur = 12; }
-    [...s].forEach((ch, i) => { this.text(ch, x, cy, font, color); x += widths[i] + spacing; });
-    c.restore();
-  }
 
   // Ui.Sprite: crops the 2x texture to its logical size and draws it at (x, y, w, h).
   sprite(name, x, y, w, h, alpha = 1) {
@@ -130,6 +279,17 @@ class Renderer {
     if (alpha !== 1) { c.save(); c.globalAlpha = alpha; }
     c.drawImage(img, 0, 0, w * MODERN_SCALE, h * MODERN_SCALE, x, y, w, h);
     if (alpha !== 1) c.restore();
+  }
+
+  // A whole texture, pre-tinted, drawn over at alpha (lerps the icon towards the colour).
+  tintedIcon(name, x, y, w, h, color, alpha) {
+    const img = this.images[name];
+    if (!img || !img.naturalWidth) return;
+    const src = this.tints.get(img, 0, 0, img.naturalWidth, img.naturalHeight, color);
+    const c = this.ctx;
+    c.save(); c.globalAlpha = Math.min(1, alpha);
+    c.drawImage(src, x, y, w, h);
+    c.restore();
   }
 
   // Ui.Image: the whole texture scaled into the rectangle.
@@ -232,9 +392,17 @@ class Renderer {
     const fraction = max ? 1 : (((p.score % P) + P) % P) / P;
     this.fill(barX + 1, 14, Math.max(2, Math.round(fraction * 88)), 4, COLORS.glow);
 
-    // Lives: up to 6 icons, 28 px on a 32 px pitch, right-aligned to x=702.
+    // Lives: up to 6 icons, 28 px on a 32 px pitch, right-aligned to x=702. A lost life tints them red (fx.lifeTint,
+    // drawn as a red pre-tinted copy over the icon) and an extra life pops them (fx.lifePopScale).
     const lives = Math.min(p.lives, 6);
-    for (let i = 0; i < lives; i++) this.image('hud_ship_icon', 702 - ((lives - 1) * 32 + 28) + i * 32, 2, 28, 28);
+    const size = Math.round(28 * (fx.lifePopScale ?? 1));
+    const tint = fx.lifeTint ?? 0;
+    const x0 = 702 - ((lives - 1) * 32 + 28);
+    for (let i = 0; i < lives; i++) {
+      const x = Math.round(x0 + i * 32 + 14 - size / 2), y = Math.round(16 - size / 2);
+      this.image('hud_ship_icon', x, y, size, size);
+      if (tint > 0) this.tintedIcon('hud_ship_icon', x, y, size, size, RED, tint);
+    }
 
     // Accuracy, right-aligned at x=774, "--" before the first shot. C# Math.Round: ties to even.
     const acc = sim.shotsFired === 0 ? '--' : `${G.roundHalfEven(100 * sim.hits / sim.shotsFired)}%`;
@@ -247,7 +415,7 @@ class Renderer {
   // Title: logo, prompt, top five. blink: 0..1 phase for the prompt.
   drawStart(entries, blink, footer) {
     this.drawMenuBackdrop();
-    this.spaced('GUARDIAN', 395, 140, display(56), 6, COLORS.ink, COLORS.glow);
+    this.glowText('GUARDIAN', 395, 140, display(56), 6, COLORS.ink, COLORS.glow, 12);
     this.text('DEFEND THE CARGO SHIP', 395, 190, mono(14), COLORS.dim, 'center');
     if (blink < 0.6) this.text('PRESS SPACE TO START', 395, 262, display(20), COLORS.glow, 'center');
 

@@ -41,14 +41,15 @@ canvas.addEventListener('pointerdown', () => audio.unlock());   // a click unloc
 const store = G.createBrowserStore();
 const scores = G.HighScoreTable.load(store);
 const settings = G.Settings.load(store);
-const effects = new G.BasicEffects(G.EffectsData);
+const effects = new G.EffectsDirector(G.EffectsConfig.fromData(G.EffectsData));
 let renderer = null;
 
 // --- Game flow.
 const STEP = C.timerTickMs;           // one Windows timer tick: every sim timer period is a whole number of these
 const MAX_FRAME_MS = 250;             // no catch-up burst after a hidden tab or a breakpoint
 const RESUME_GRACE_MS = 500;          // GameplayScreen.StartResumeGrace / ui-spec §5
-const GAME_OVER_INPUT_DELAY_MS = 600; // a held Space at the moment of death must not restart at once
+const GAME_OVER_PANEL_DELAY_MS = 1000; // effects.json GameOver screen_transition delayMs: let the ship explosion play
+const GAME_OVER_INPUT_DELAY_MS = 1600; // panel delay + 600 ms, so a held Space at the moment of death can't restart at once
 
 let state = 'start';                  // 'start' | 'playing' | 'paused' | 'gameover'
 let sim = null;
@@ -130,7 +131,7 @@ function update(frameMs) {
 
   const paused = state === 'paused';
   audio.setPaused(paused);
-  effects.update(frameMs / 1000, paused || state === 'gameover');
+  effects.update(frameMs / 1000, paused);   // explosions keep playing behind the game-over panel
   renderer.backdrop.update(frameMs / 1000, paused ? 0.1 : 1);
 }
 
@@ -150,10 +151,25 @@ function draw() {
   } else {
     renderer.drawGameplay(sim, effects, pilotName());
     if (state === 'paused') renderer.drawPause(pauseSel);
-    if (state === 'gameover') renderer.drawGameOver(over);
+    if (state === 'gameover' && over.age >= GAME_OVER_PANEL_DELAY_MS) renderer.drawGameOver(over);
   }
   ctx.restore();
 }
+
+// Frame-time stats: work = update + draw time per frame (what we control); interval = time between rAF callbacks.
+const perf = {
+  frames: 0, workSum: 0, workMax: 0, intervalSum: 0, slow: 0,
+  record(workMs, intervalMs) {
+    this.frames++; this.workSum += workMs; this.intervalSum += intervalMs;
+    if (workMs > this.workMax) this.workMax = workMs;
+    if (workMs > 8) this.slow++;
+  },
+  reset() { this.frames = this.workSum = this.workMax = this.intervalSum = this.slow = 0; },
+  get summary() {
+    const n = Math.max(1, this.frames);
+    return { frames: this.frames, avgWorkMs: this.workSum / n, maxWorkMs: this.workMax, avgIntervalMs: this.intervalSum / n, framesOver8ms: this.slow };
+  },
+};
 
 // Read-only handle for debugging in the console and for the headless end-to-end check.
 G.App = Object.freeze({
@@ -162,6 +178,8 @@ G.App = Object.freeze({
   get scores() { return scores.entries; },
   audio,
   store,
+  effects,
+  perf,
 });
 
 let last = null;
@@ -169,8 +187,10 @@ function frame(now) {
   const frameMs = Math.min(now - (last ?? now), MAX_FRAME_MS);
   last = now;
   clock += frameMs;
+  const t0 = performance.now();
   update(frameMs);
   draw();
+  perf.record(performance.now() - t0, frameMs);
   requestAnimationFrame(frame);
 }
 

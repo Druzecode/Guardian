@@ -1,0 +1,96 @@
+(function () {
+'use strict';
+// Port of Guardian.Game/Screens/TitleScreen.cs (ui-spec 2): NEW GAME, HIGH SCORES, HOW TO PLAY, ABOUT, QUIT.
+const G = (globalThis.Guardian ??= {});
+G.Screens = Object.assign(G.Screens ?? {}, {});
+
+const LABELS = Object.freeze(['NEW GAME', 'HIGH SCORES', 'HOW TO PLAY', 'ABOUT', 'QUIT']);
+const QUIT = 4;
+const rowY = (i) => 262 + 44 * i;   // ui-spec 2: rows at y 262, 306, 350, 394, 438
+const ROW_WIDTH = 320;
+
+class TitleScreen {
+  constructor(app) {
+    this.app = app;
+    this.selected = 0;
+    this.time = 0;
+    this.nudge = 0;   // chevron nudge timer, seconds
+  }
+
+  get isOverlay() { return false; }
+
+  select(index) {
+    if (index === this.selected) return;
+    this.selected = index;
+    this.nudge = 0.1;
+  }
+
+  moveBy(delta) {
+    this.select((this.selected + delta + LABELS.length) % LABELS.length);
+  }
+
+  update(dt, actions, app) {
+    this.time += dt;
+    this.nudge = Math.max(0, this.nudge - dt);
+    app.backdrop?.update(dt);
+
+    if (actions.down) this.moveBy(1);
+    if (actions.up) this.moveBy(-1);
+
+    // Esc moves to QUIT; a second Esc (or Enter) on QUIT exits. No confirmation, as in the original.
+    if (actions.back) {
+      if (this.selected === QUIT) app.quit?.();
+      else this.select(QUIT);
+      return;
+    }
+    if (actions.confirm) this.activate(this.selected, app);
+  }
+
+  activate(index, app) {
+    const S = G.Screens;
+    switch (index) {
+      case 0: app.nav.push(new S.NameEntryScreen(this.app)); break;
+      case 1: app.nav.push(new S.HighScoresScreen(this.app)); break;
+      case 2: app.nav.push(new S.HowToPlayScreen(this.app)); break;
+      case 3: app.nav.push(new S.AboutScreen(this.app)); break;
+      case QUIT: app.quit?.(); break;
+    }
+  }
+
+  hitRegions() {
+    return LABELS.map((_, i) => ({ id: i, x: 395 - ROW_WIDTH / 2, y: rowY(i) - 17, w: ROW_WIDTH, h: 34 }));
+  }
+
+  tap(id, app) {
+    this.select(id);
+    this.activate(id, app);
+  }
+
+  draw(ctx, ui) {
+    const { ink, dim, glow } = ui.colors;
+    const breathe = 1 + 0.15 * Math.sin((2 * Math.PI * this.time) / 3);   // logo glow, +-15% over 3 s
+
+    ui.menuBackdrop(this.app.backdrop);
+    ui.spaced('GUARDIAN', 395, 120, ui.display(56), 8, ink, G.Ui.rgba(glow, 0.14 * breathe));
+    ui.rule(225, 565, 168, G.Ui.rgba(glow, 0.78));
+    ui.text('ORIGINAL 2001 // MODERNIZED 2026', 395, 190, ui.mono(14), dim, 'center');
+
+    LABELS.forEach((label, i) => {
+      const nudge = i === this.selected ? G.Ui.nudgeOffset(this.nudge) : 0;
+      ui.menuRow(label, 395, rowY(i), ROW_WIDTH, i === this.selected, { nudge });
+    });
+
+    // Ship decoration: 74x74 at (358, 458), drifting +-6 px over 6 s.
+    const drift = Math.round(6 * Math.sin((2 * Math.PI * this.time) / 6));
+    ui.sprite('ship', 358 + drift, 458, 74, 74);
+
+    const mono12 = ui.mono(12);
+    const pilot = this.app.settings?.lastPilot ?? '';
+    const pilotLabelWidth = ui.text('PILOT ', 16, 548, mono12, dim);
+    if (pilot.length > 0) ui.text(pilot, 16 + pilotLabelWidth, 548, mono12, ink);
+    ui.text('UP / DOWN  SELECT      ENTER  CONFIRM', 395, 548, mono12, dim, 'center');
+  }
+}
+
+G.Screens.TitleScreen = TitleScreen;
+})();
