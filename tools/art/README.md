@@ -10,9 +10,9 @@ python tools/art/build_all.py   # run from the repo root
 | Script | Output | What it does |
 |---|---|---|
 | `make_classic.py` | `Textures/classic/` | Exact 1x BMP -> PNG. Edge-connected black becomes transparent (black *inside* a sprite is kept); the shot and the enemy explosions use a plain black colour key. |
-| `make_modern.py` | `Textures/modern/` | 2x textures (drawn at the original logical size). Alien: palette remap + EPX upscale + light pass. Rocks, comet, shot: re-synthesised inside the original silhouette. |
+| `make_modern.py` | `Textures/modern/` | 2x textures (drawn at the original logical size). Alien: procedural anti-aliased saucer (vector shapes at 8x, Lanczos down). Rocks, comet, shot: re-synthesised inside the original silhouette. |
 | `make_ships.py` | `Textures/modern/` | The redesigned player ship (74x74 logical, original layout), the full-width capital-ship cargo (790x70 logical) and the HUD life icon, drawn with `shipart.py` (supersampled vector-style painter). About 30 s. |
-| `make_fx.py` | `Textures/fx/` | Glow, ring, spark, smoke, debris, star glint, shot glow (white/neutral, tinted in game). |
+| `make_fx.py` | `Textures/fx/` | Glow, ring, spark, smoke, debris, star glint, shot glow (white/neutral, tinted in game); `fx_alien_beam` (pre-coloured green tractor beam drawn under the alien, visual only). |
 | `make_ui.py` | `docs/art-preview/ui/` | UI mockups for `docs/ui-spec.md` (needs the fonts in `Content/Fonts/`; fails loudly if missing). |
 | `preview.py` | `docs/art-preview/contact_sheet.png` | Classic vs modern comparison and fx sheet. |
 
