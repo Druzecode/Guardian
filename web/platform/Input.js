@@ -114,6 +114,11 @@ class PointerSource {
     this.listeners.push([type, fn]);
   }
 
+  // Replaces the regions (e.g. the touch buttons appear or go). Presses already held keep their action.
+  setRegions(regions) {
+    this.regions = regions.slice();
+  }
+
   regionAt(x, y) {
     return this.regions.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) ?? null;
   }
@@ -163,6 +168,11 @@ class Input {
     };
     if (keyTarget) this.sources.push(new KeyboardSource(keyTarget, sink));
     if (pointer?.target) this.sources.push(new PointerSource(pointer.target, sink, pointer));
+  }
+
+  // Replaces the pointer regions of every pointer source (touch buttons). Call it when the set can change.
+  setPointerRegions(regions) {
+    for (const s of this.sources) if (s instanceof PointerSource) s.setRegions(regions);
   }
 
   press(action) {

@@ -28,6 +28,7 @@ const display = (px) => `700 ${px}px ${DISPLAY}`;
 const TEXTURES = Object.freeze({
   modern: ['ship', 'shot', 'cargo_ship', 'enemy_rock_small', 'enemy_rock_big', 'enemy_comet', 'enemy_alien', 'hud_ship_icon'],
   fx: ['fx_glow', 'fx_spark', 'fx_smoke', 'fx_ring', 'fx_debris_a', 'fx_debris_b', 'fx_debris_c'],
+  ui: ['avatar_192_round', 'avatar_ring'],   // About (AboutScreen.cs)
 });
 
 const makeCanvas = (w, h) => {
@@ -130,7 +131,7 @@ function loadTextures(base = 'assets/textures/') {
   return { images, ready: Promise.all(jobs) };
 }
 
-// Backdrop.cs: three parallax star layers (art-direction 1.3) and four slow enemy drifters for menus.
+// Backdrop.cs: three parallax star layers (art-direction 1.3) and four slow enemy drifters for menus (drawn by G.Ui).
 class Backdrop {
   constructor() {
     const rng = new G.SeededRandom(12345);
@@ -308,15 +309,6 @@ class Renderer {
     }
   }
 
-  // Menu backdrop: stars, drifting enemies, then 59% black (ui-spec §0).
-  drawMenuBackdrop() {
-    this.drawStars();
-    for (const d of this.backdrop.drifters) {
-      this.sprite(ENEMY_SPRITE[d.def.type], Math.floor(d.x), d.y, d.def.width, d.def.height);
-    }
-    this.fill(0, 0, C.screenWidth, C.screenHeight, 'rgba(0,0,0,0.59)');
-  }
-
   // --- gameplay (GameplayScreen.Draw) -----------------------------------------------------------------------------
 
   // fx: the effects hooks (see src/effects.js): shakeOffset, shipAlpha, drawWorld(renderer, sim), drawHud(renderer).
@@ -408,68 +400,6 @@ class Renderer {
     const acc = sim.shotsFired === 0 ? '--' : `${G.roundHalfEven(100 * sim.hits / sim.shotsFired)}%`;
     const accW = this.text(acc, 774, 16, mono(14), COLORS.ink, 'right');
     this.text('ACC', 774 - accW - 6, 16, mono(12), COLORS.dim, 'right');
-  }
-
-  // --- overlays (minimal P2 versions of the screens; full screens are P3) -----------------------------------------
-
-  // Title: logo, prompt, top five. blink: 0..1 phase for the prompt.
-  drawStart(entries, blink, footer) {
-    this.drawMenuBackdrop();
-    this.glowText('GUARDIAN', 395, 140, display(56), 6, COLORS.ink, COLORS.glow, 12);
-    this.text('DEFEND THE CARGO SHIP', 395, 190, mono(14), COLORS.dim, 'center');
-    if (blink < 0.6) this.text('PRESS SPACE TO START', 395, 262, display(20), COLORS.glow, 'center');
-
-    this.panel(245, 310, 300, 170);
-    this.text('HIGH SCORES', 395, 332, display(14), COLORS.gold, 'center');
-    entries.forEach((e, i) => {
-      const y = 362 + i * 22;
-      this.text(`${i + 1}`, 270, y, mono(14), COLORS.dim);
-      this.text(e.name || '---', 295, y, mono(14), e.name ? COLORS.ink : COLORS.dim);
-      this.text(e.score.toLocaleString('en-US'), 520, y, mono(14), e.score ? COLORS.gold : COLORS.dim, 'right');
-    });
-    this.text('ARROWS MOVE    SPACE FIRE    P / ESC PAUSE', 395, 510, mono(12), COLORS.dim, 'center');
-    if (footer) this.text(footer, 395, 548, mono(12), rgba(COLORS.dim, 0.6), 'center');
-  }
-
-  // ui-spec §5: 50% black over the frozen game, panel with RESUME / QUIT TO MENU.
-  drawPause(selected) {
-    this.fill(0, 0, C.screenWidth, C.screenHeight, 'rgba(0,0,0,0.5)');
-    this.panel(235, 190, 320, 190);
-    this.text('PAUSED', 395, 232, display(32), COLORS.ink, 'center');
-    ['RESUME', 'QUIT TO MENU'].forEach((label, i) => {
-      const cy = 292 + i * 40;
-      if (i === selected) {
-        this.fill(275, cy - 17, 240, 34, rgba(COLORS.teal, 0.25));
-        this.border(275, cy - 17, 240, 34, rgba(COLORS.glow, 0.8));
-      }
-      this.text(label, 395, cy, display(18), i === selected ? COLORS.ink : COLORS.dim, 'center');
-    });
-    this.text('P / ESC  RESUME', 395, 362, mono(12), COLORS.dim, 'center');
-  }
-
-  // ui-spec §6 (without the buttons): GAME OVER, optional new-high-score banner, score and stats.
-  drawGameOver(info) {
-    this.fill(0, 0, C.screenWidth, C.screenHeight, 'rgba(0,0,0,0.67)');
-    const b = info.place > 0 ? 40 : 0;
-    const h = 300 + b, y0 = Math.round((C.screenHeight - h) / 2);
-    this.panel(165, y0, 460, h);
-    this.text('GAME OVER', 395, y0 + 38, display(32), COLORS.dangerInk, 'center');
-    this.fill(195, y0 + 66, 400, 1, rgba(COLORS.danger, 0.43));
-    if (b) {
-      this.fill(245, y0 + 80, 300, 30, rgba(COLORS.gold, 0.14));
-      this.border(245, y0 + 80, 300, 30, rgba(COLORS.gold, 0.78));
-      this.text(`NEW HIGH SCORE!   RANK ${info.place}`, 395, y0 + 95, mono(14), COLORS.gold, 'center');
-    }
-    this.text('FINAL SCORE', 395, y0 + 88 + b, mono(12), COLORS.dim, 'center');
-    this.text(info.score.toLocaleString('en-US'), 395, y0 + 124 + b, mono(44), b ? COLORS.gold : COLORS.ink, 'center');
-    const stats = [['LEVEL', info.level], ['ACCURACY', `${info.accuracy}%`], ['HITS / SHOTS', `${info.hits} / ${info.shots}`]];
-    stats.forEach(([label, value], i) => {
-      const x = [242, 395, 548][i];
-      this.text(label, x, y0 + 168 + b, mono(12), COLORS.dim, 'center');
-      this.text(String(value), x, y0 + 190 + b, mono(20), COLORS.ink, 'center');
-    });
-    const hint = info.ready ? 'SPACE / ENTER  PLAY AGAIN      ESC  MENU' : '';
-    this.text(hint, 395, y0 + 250 + b, mono(12), COLORS.dim, 'center');
   }
 }
 

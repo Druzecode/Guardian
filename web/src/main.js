@@ -1,10 +1,14 @@
 (function () {
 'use strict';
-// Entry point: canvas scaling (DPR + letterbox), the fixed-step loop driving G.GameSimulation, and the minimal game
-// flow (start -> playing <-> paused -> game over -> start/playing). Browser only; loaded last by index.html.
-// Full screens (name entry, menus, high-score table) are P3; this flow is their placeholder.
+// Entry point: canvas scaling (DPR + letterbox), the per-frame loop, the services, and the screen stack
+// (src/screens/ScreenStack.js) with the title at the bottom. The game itself is G.GameplayScreen (src/gameplay.js),
+// a non-overlay screen, so the pause and game-over overlays draw over it. Browser only; loaded last by index.html.
 const G = (globalThis.Guardian ??= {});
 const C = G.GameConfig;
+
+const VERSION = '2.0.0';              // shown on About; the latest release tag (the .NET build shows its assembly version)
+const MAX_FRAME_MS = 250;             // no catch-up burst after a hidden tab or a breakpoint
+const params = new URLSearchParams(location.search);
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -24,7 +28,7 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// Client (CSS px) -> logical coordinates, for the pointer source (touch controls are a later extra).
+// Client (CSS px) -> logical coordinates, for pointer input.
 const toLogical = (clientX, clientY) => {
   const r = canvas.getBoundingClientRect();
   return { x: ((clientX - r.left) * view.dpr - view.ox) / view.s, y: ((clientY - r.top) * view.dpr - view.oy) / view.s };
@@ -34,105 +38,63 @@ const toLogical = (clientX, clientY) => {
 const audio = new G.GameAudio(G.EffectsData);
 const input = new G.Input({
   keyTarget: globalThis,
-  pointer: { target: canvas, regions: [], toLogical },
+  pointer: { target: canvas, regions: [], toLogical },   // touch controls (regions) are a later extra
   onFirstInput: () => audio.unlock(),
 });
-canvas.addEventListener('pointerdown', () => audio.unlock());   // a click unlocks audio even outside any region
 const store = G.createBrowserStore();
 const scores = G.HighScoreTable.load(store);
 const settings = G.Settings.load(store);
 const effects = new G.EffectsDirector(G.EffectsConfig.fromData(G.EffectsData));
 let renderer = null;
+let ui = null;
+let stack = null;
 
-// --- Game flow.
-const STEP = C.timerTickMs;           // one Windows timer tick: every sim timer period is a whole number of these
-const MAX_FRAME_MS = 250;             // no catch-up burst after a hidden tab or a breakpoint
-const RESUME_GRACE_MS = 500;          // GameplayScreen.StartResumeGrace / ui-spec §5
-const GAME_OVER_PANEL_DELAY_MS = 1000; // effects.json GameOver screen_transition delayMs: let the ship explosion play
-const GAME_OVER_INPUT_DELAY_MS = 1600; // panel delay + 600 ms, so a held Space at the moment of death can't restart at once
+// The context the screens see (ScreenStack.js integration note).
+const app = {
+  scores,
+  settings,
+  backdrop: null,                     // set once the renderer exists
+  version: VERSION,
+  // NameEntry and GameOver call this: clear down to the title, then push a fresh game.
+  startGame(pilot) {
+    stack.returnToTitle();
+    stack.push(new G.GameplayScreen(app, { input, audio, effects, renderer }, pilot));
+  },
+  quit() {
+    globalThis.close?.();             // only closes a tab the page opened itself; otherwise nothing happens
+  },
+  openUrl(url) {
+    globalThis.open?.(url, '_blank', 'noopener');
+  },
+};
 
-let state = 'start';                  // 'start' | 'playing' | 'paused' | 'gameover'
-let sim = null;
-let acc = 0, grace = 0, pauseSel = 0, clock = 0;
-let fireBlocked = false;              // after a start/restart: ignore fire until Space has been released once
-let over = null;                      // game-over info
+const topIs = (cls) => !!cls && stack?.top instanceof cls;
+const gameplayOnTop = () => topIs(G.GameplayScreen) && !stack.top.sim.isGameOver;
 
-const pilotName = () => settings.lastPilot || 'PILOT';
-
-function toStart() {
-  state = 'start';
-  audio.ensureMusic();                // music plays on the title (GuardianGame.Update: EnsureMusic on TitleScreen)
-}
-
-function newGame() {
-  sim = new G.GameSimulation({ playerName: pilotName() });
-  effects.reset();
-  audio.ensureMusic();
-  input.sample();                     // drop the Space tap that started the game...
-  fireBlocked = true;                 // ...and the hold: the key is still down on the first steps, which would fire
-  acc = 0; grace = 0;
-  state = 'playing';
-}
-
-function gameOver() {
-  const p = sim.progress;
-  const place = scores.add(pilotName(), p.score);
-  if (place > 0) scores.save();       // false = kept in memory only; nothing else to do
-  over = { score: p.score, level: p.level, accuracy: sim.accuracy, hits: sim.hits, shots: sim.shotsFired, place, age: 0, ready: false };
-  state = 'gameover';
-}
-
-function pause() { state = 'paused'; pauseSel = 0; }
-function resume() { state = 'playing'; grace = RESUME_GRACE_MS; acc = 0; }
-
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && state === 'playing') pause();
-  if (document.hidden) input.reset();
+// Pointer taps go to the top screen's hit regions (menu rows, buttons, any-key screens).
+canvas.addEventListener('pointerdown', (e) => {
+  audio.unlock();                     // a click unlocks audio too
+  if (!stack) return;
+  const p = toLogical(e.clientX, e.clientY);
+  stack.tap(p.x, p.y);
 });
 
-// One frame: menu actions, then fixed sim steps.
-function update(frameMs) {
-  const a = input.actions();
-  switch (state) {
-    case 'start':
-      if (a.fire || a.confirm) newGame();
-      break;
-    case 'paused':
-      if (a.pause || a.back) resume();
-      else if (a.up || a.down) pauseSel = 1 - pauseSel;
-      else if (a.confirm) { if (pauseSel === 0) resume(); else toStart(); }   // quit: no score recorded (ui-spec §5)
-      break;
-    case 'gameover':
-      over.age += frameMs;
-      over.ready = over.age >= GAME_OVER_INPUT_DELAY_MS;
-      if (over.ready && (a.fire || a.confirm)) newGame();
-      else if (over.ready && a.back) toStart();
-      break;
-    case 'playing':
-      if (a.pause) { pause(); break; }
-      if (grace > 0) { grace -= frameMs; input.sample(); break; }
-      acc += frameMs;
-      while (acc >= STEP) {
-        acc -= STEP;
-        effects.preUpdate(sim);
-        let held = input.sample();
-        if (fireBlocked) {
-          if (held.fire) held = G.InputState.of({ ...held, fire: false });
-          else fireBlocked = false;
-        }
-        const events = sim.update(STEP, held);
-        audio.handle(events);
-        effects.handle(events, sim);
-        if (sim.isGameOver) { gameOver(); break; }
-      }
-      break;
-  }
-  if (state !== 'playing') { input.sample(); acc = 0; }   // keep the sim latch empty while the sim is not stepping
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  input.reset();
+  if (gameplayOnTop()) stack.top.pause(stack.context);
+});
 
-  const paused = state === 'paused';
+// One frame. Only the top screen updates (and moves the backdrop); effects run on every screen except pause.
+function update(frameMs) {
+  const dt = frameMs / 1000;
+  stack.update(frameMs, input.actions());            // the stack and its screens take milliseconds
+  if (!topIs(G.GameplayScreen)) input.sample();   // keep the sim latch empty while the sim is not stepping
+
+  const paused = topIs(G.Screens.PauseScreen);
   audio.setPaused(paused);
-  effects.update(frameMs / 1000, paused);   // explosions keep playing behind the game-over panel
-  renderer.backdrop.update(frameMs / 1000, paused ? 0.1 : 1);
+  effects.update(dt, paused);         // explosions keep playing behind the game-over panel
+  if (topIs(G.Screens.TitleScreen)) audio.ensureMusic();   // music on the title, restarting after a game over
 }
 
 function draw() {
@@ -144,14 +106,10 @@ function draw() {
   ctx.imageSmoothingQuality = 'high';
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, C.screenWidth, C.screenHeight); ctx.clip();   // shake must not draw into the bars
-
-  if (state === 'start') {
-    const footer = `audio: ${audio.mode}   storage: ${store.persistent ? 'localStorage' : 'memory'}   ${location.protocol.replace(':', '')}`;
-    renderer.drawStart(scores.entries, (clock / 1000) % 1, footer);
-  } else {
-    renderer.drawGameplay(sim, effects, pilotName());
-    if (state === 'paused') renderer.drawPause(pauseSel);
-    if (state === 'gameover' && over.age >= GAME_OVER_PANEL_DELAY_MS) renderer.drawGameOver(over);
+  stack.draw(ctx, ui);
+  if (params.has('debug')) {
+    const line = `audio: ${audio.mode}   storage: ${store.persistent ? 'localStorage' : 'memory'}   ${location.protocol.replace(':', '')}`;
+    renderer.text(line, 774, 562, G.Render.fonts.mono(10), 'rgba(127,147,181,0.7)', 'right');
   }
   ctx.restore();
 }
@@ -171,11 +129,27 @@ const perf = {
   },
 };
 
+// Screen name for the debug handle: TitleScreen -> 'title', GameplayScreen -> 'playing' (or 'gameover' once the
+// game has ended and its panel is up), PauseScreen -> 'paused', and so on.
+function screenName() {
+  const top = stack?.top;
+  if (!top) return 'loading';
+  if (top instanceof G.GameplayScreen) return top.sim.isGameOver ? 'ending' : 'playing';
+  const names = { TitleScreen: 'title', NameEntryScreen: 'nameEntry', PauseScreen: 'paused', GameOverScreen: 'gameover',
+    HighScoresScreen: 'highScores', AboutScreen: 'about', HowToPlayScreen: 'howToPlay' };
+  return names[top.constructor.name] ?? top.constructor.name;
+}
+
 // Read-only handle for debugging in the console and for the headless end-to-end check.
 G.App = Object.freeze({
-  get state() { return state; },
-  get sim() { return sim; },
+  get state() { return screenName(); },
+  get sim() { return stack?.screens.findLast((s) => s instanceof G.GameplayScreen)?.sim ?? null; },
   get scores() { return scores.entries; },
+  get stack() { return stack; },
+  // Texture name -> loaded (naturalWidth > 0), for checks such as the About avatar.
+  get textures() {
+    return Object.fromEntries(Object.entries(textures.images).map(([k, img]) => [k, img.complete && img.naturalWidth > 0]));
+  },
   audio,
   store,
   effects,
@@ -186,7 +160,6 @@ let last = null;
 function frame(now) {
   const frameMs = Math.min(now - (last ?? now), MAX_FRAME_MS);
   last = now;
-  clock += frameMs;
   const t0 = performance.now();
   update(frameMs);
   draw();
@@ -202,9 +175,13 @@ const textures = G.Render.loadTextures();
 const timeout = new Promise((r) => setTimeout(r, 3000));
 Promise.race([Promise.all([textures.ready, fontsReady]), timeout]).then(() => {
   renderer = new G.Render.Renderer(ctx, textures.images);
-  toStart();
-  // Dev/test hook: ?autostart begins a game at once (used for headless screenshots).
-  if (new URLSearchParams(location.search).has('autostart')) newGame();
+  ui = new G.Ui(ctx, textures.images);
+  app.backdrop = renderer.backdrop;
+  stack = new G.ScreenStack(app);
+  stack.push(new G.Screens.TitleScreen(app));
+  audio.ensureMusic();                // starts on the first input (autoplay rules)
+  // Dev/test hook: ?autostart begins a game at once with the last pilot (headless screenshots).
+  if (params.has('autostart')) app.startGame(settings.lastPilot || 'PILOT');
   requestAnimationFrame(frame);
 });
 })();

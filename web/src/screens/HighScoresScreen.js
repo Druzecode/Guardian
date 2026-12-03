@@ -17,7 +17,8 @@ class HighScoresScreen {
 
   get isOverlay() { return false; }
 
-  update(dt, actions, app) {
+  update(dtMs, actions, app) {
+    const dt = dtMs / 1000;   // API is milliseconds; these timers work in seconds
     this.time += dt;
     app.backdrop?.update(dt);
     if (actions.anyKey) app.nav.pop();

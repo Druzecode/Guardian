@@ -14,7 +14,8 @@ class AboutScreen {
 
   get isOverlay() { return false; }
 
-  update(dt, actions, app) {
+  update(dtMs, actions, app) {
+    const dt = dtMs / 1000;   // API is milliseconds; these timers work in seconds
     app.backdrop?.update(dt);
     // Enter opens the repo and stays on this screen (as in the .NET code, the Enter press is not a "return").
     if (actions.confirm) {

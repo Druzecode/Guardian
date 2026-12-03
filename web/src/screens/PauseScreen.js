@@ -24,7 +24,8 @@ class PauseScreen {
     this.nudge = 0.1;
   }
 
-  update(dt, actions, app) {
+  update(dtMs, actions, app) {
+    const dt = dtMs / 1000;   // API is milliseconds; these timers work in seconds
     this.nudge = Math.max(0, this.nudge - dt);
     if (actions.pause || actions.back) {
       this.resume(app);

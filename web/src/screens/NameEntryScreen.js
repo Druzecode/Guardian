@@ -40,7 +40,8 @@ class NameEntryScreen {
     this.selectAll = false;
   }
 
-  update(dt, actions, app) {
+  update(dtMs, actions, app) {
+    const dt = dtMs / 1000;   // API is milliseconds; these timers work in seconds
     this.time += dt;
     this.flash = Math.max(0, this.flash - dt);
     app.backdrop?.update(dt);

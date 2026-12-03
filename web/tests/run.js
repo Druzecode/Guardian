@@ -39,6 +39,7 @@ const tests = [
   'EffectsTests.js',
   'ParticleSystemTests.js',
   'ScreensTests.js',
+  'TouchTests.js',
 ];
 
 require(path.join(__dirname, 'harness.js'));                       // attaches G.harness
@@ -46,7 +47,7 @@ for (const f of core) require(path.join(__dirname, '..', 'core', f));
 for (const f of ['Input.js']) require(path.join(__dirname, '..', 'platform', f));
 for (const f of ['render.js', 'ui.js', 'screens/ScreenStack.js', 'screens/TitleScreen.js', 'screens/NameEntryScreen.js',
   'screens/HighScoresScreen.js', 'screens/HowToPlayScreen.js', 'screens/AboutScreen.js', 'screens/PauseScreen.js',
-  'screens/GameOverScreen.js']) require(path.join(__dirname, '..', 'src', f));
+  'screens/GameOverScreen.js', 'touch.js']) require(path.join(__dirname, '..', 'src', f));
 for (const f of tests) require(path.join(__dirname, f));
 
 const { failed } = globalThis.Guardian.harness.run();

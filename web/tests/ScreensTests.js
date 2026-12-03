@@ -10,17 +10,25 @@ const H = G.harness;
 // A canvas double that records calls. measureText is 8 px per character, so widths are predictable.
 function fakeCtx() {
   const calls = [];
+  const stateStack = [];
   const rec = (name) => (...args) => { calls.push([name, ...args]); };
   const ctx = {
     calls,
     font: '', fillStyle: '', strokeStyle: '', textAlign: '', textBaseline: '', lineWidth: 1,
-    globalAlpha: 1, shadowColor: '', shadowBlur: 0,
+    globalAlpha: 1, shadowColor: '', shadowBlur: 0, tx: 0, ty: 0,
     fillRect: rec('fillRect'),
     fillText: (s, x, y) => { calls.push(['fillText', String(s), x, y, ctx.fillStyle]); },
     measureText: (s) => ({ width: String(s).length * 8 }),
     beginPath: rec('beginPath'), rect: rec('rect'), fill: rec('fill'), stroke: rec('stroke'), closePath: rec('closePath'),
     moveTo: rec('moveTo'), lineTo: rec('lineTo'),
-    drawImage: rec('drawImage'), save: rec('save'), restore: rec('restore'),
+    drawImage: rec('drawImage'),
+    translate(x, y) { ctx.tx += x; ctx.ty += y; calls.push(['translate', x, y]); },
+    save() { stateStack.push({ a: ctx.globalAlpha, tx: ctx.tx, ty: ctx.ty }); calls.push(['save']); },
+    restore() {
+      const s = stateStack.pop();
+      if (s) Object.assign(ctx, { globalAlpha: s.a, tx: s.tx, ty: s.ty });
+      calls.push(['restore']);
+    },
   };
   return ctx;
 }
@@ -56,9 +64,12 @@ function makeApp(over = {}) {
   return app;
 }
 
+// Pushes the screens and ends their enter transitions, so the tests start in the settled state (inputs are
+// ignored during a transition; the transition tests build their own stacks).
 function stackWith(app, ...screens) {
   const stack = new G.ScreenStack(app);
   for (const s of screens) stack.push(s);
+  stack.finishTransitions();
   return stack;
 }
 
@@ -67,13 +78,18 @@ const S = () => G.Screens;
 // A screen double for stack tests: records update, draw and hooks.
 function probe(name, { overlay = false } = {}) {
   const events = [];
+  const drawn = [];   // what each draw saw: alpha and vertical offset
   return {
-    name, events,
+    name, events, drawn,
     get isOverlay() { return overlay; },
     enter() { events.push('enter'); },
     exit() { events.push('exit'); },
     update(dt) { events.push(`update:${dt}`); },
-    draw(ctx, ui) { events.push('draw'); ui.text(name, 0, 0, 'f', '#fff'); },
+    draw(ctx, ui) {
+      events.push('draw');
+      drawn.push({ alpha: ctx.globalAlpha, ty: ctx.ty });
+      ui.text(name, 0, 0, 'f', '#fff');
+    },
   };
 }
 
@@ -365,7 +381,7 @@ H.test('HighScores_AnyKeyReturns', () => {
 H.test('HighScores_NoKeyKeepsItOpen', () => {
   const app = makeApp();
   const stack = stackWith(app, new (S().HighScoresScreen)(app));
-  stack.update(0.5, acts());
+  stack.update(500, acts());
   H.eq(stack.size, 1);
 });
 
@@ -512,7 +528,7 @@ H.test('GameOver_BelowTheTable_RecordsNothing', () => {
 H.test('GameOver_AnyKeySkipsTheCountUp', () => {
   const app = makeApp();
   const screen = new (S().GameOverScreen)(app, result(1000));
-  stackWith(app, screen).update(0.1, acts({ anyKey: true }));
+  stackWith(app, screen).update(100, acts({ anyKey: true }));
   H.near(screen.time, 0.7, 1e-9);
 });
 
@@ -533,7 +549,7 @@ H.test('GameOver_QualifyingScoreShowsTheTableAfterAKey', () => {
   const app = makeApp();
   const screen = new (S().GameOverScreen)(app, result(1000));
   const stack = stackWith(app, probe('game'), screen);
-  stack.update(0.8, acts());                        // count-up done, no key yet
+  stack.update(800, acts());                        // count-up done, no key yet
   H.eq(stack.size, 2);
   stack.update(0, acts({ anyKey: true }));
   H.eq([stack.size, stack.top.constructor.name, stack.top.freshPlace], [3, 'HighScoresScreen', 1]);
@@ -543,7 +559,7 @@ H.test('GameOver_ButtonsWrapWithLeftAndRight', () => {
   const app = makeApp();
   const screen = new (S().GameOverScreen)(app, result(10));
   const stack = stackWith(app, screen);
-  stack.update(1, acts());
+  stack.update(1000, acts());
   stack.update(0, acts({ left: true }));
   H.eq(screen.button, 2);
   stack.update(0, acts({ right: true }));
@@ -553,7 +569,7 @@ H.test('GameOver_ButtonsWrapWithLeftAndRight', () => {
 H.test('GameOver_PlayAgainStartsTheSamePilot', () => {
   const app = makeApp();
   const screen = new (S().GameOverScreen)(app, result(10));
-  stackWith(app, screen).update(1, acts({ confirm: true }));
+  stackWith(app, screen).update(1000, acts({ confirm: true }));
   H.eq(app.log.started, ['Ann']);
 });
 
@@ -562,22 +578,167 @@ H.test('GameOver_MenuButtonReturnsToTitle', () => {
   const screen = new (S().GameOverScreen)(app, result(10));
   const stack = stackWith(app, probe('title'), probe('game'), screen);
   screen.button = 2;
-  stack.update(1, acts({ confirm: true }));
+  stack.update(1000, acts({ confirm: true }));
   H.eq(stack.size, 1);
 });
 
 H.test('GameOver_EscapeReturnsToTitle', () => {
   const app = makeApp();
   const stack = stackWith(app, probe('title'), probe('game'), new (S().GameOverScreen)(app, result(10)));
-  stack.update(1, acts({ back: true }));
+  stack.update(1000, acts({ back: true }));
   H.eq(stack.size, 1);
 });
 
 H.test('GameOver_KeysDuringTheCountUpDoNotActOnButtons', () => {
   const app = makeApp();
   const screen = new (S().GameOverScreen)(app, result(10));
-  stackWith(app, screen).update(0.1, acts({ confirm: true, anyKey: true }));
+  stackWith(app, screen).update(100, acts({ confirm: true, anyKey: true }));
   H.eq(app.log.started, []);
+});
+
+// --- Transitions (ui-spec 0) ---------------------------------------------------------------------------------
+
+const NEAR = 1e-6;
+
+H.test('Transition_PushFadesInOver150msAndSlidesUp12px', () => {
+  const stack = new G.ScreenStack({});
+  stack.push(probe('a'));
+  H.eq([stack.transition.kind, stack.transition.alpha, stack.transition.offsetY], ['enter', 0, 12]);
+  stack.update(75, acts());
+  H.near(stack.transition.alpha, 0.5, NEAR);
+  H.near(stack.transition.offsetY, 6, NEAR);
+  stack.update(60, acts());                  // 135 ms: still fading
+  H.eq(stack.transition !== null, true);
+  stack.update(15, acts());                  // 150 ms: done
+  H.eq(stack.transition, null);
+});
+
+H.test('Transition_EnterEndsAtExactly150ms', () => {
+  const stack = new G.ScreenStack({});
+  stack.push(probe('a'));
+  stack.update(100, acts());
+  stack.update(49, acts());                  // 149 ms
+  H.eq(stack.transition !== null, true, 'still running at 149 ms');
+  stack.update(2, acts());                   // 151 ms (float-safe margin)
+  H.eq(stack.transition, null, 'finished by 151 ms');
+});
+
+H.test('Transition_DrawAppliesTheAlphaAndOffsetToTheScreen', () => {
+  const stack = new G.ScreenStack({});
+  const a = probe('a');
+  stack.push(a);
+  const ctx = fakeCtx();
+  stack.draw(ctx, new G.Ui(ctx));
+  H.near(a.drawn[0].alpha, 0, NEAR);
+  H.near(a.drawn[0].ty, 12, NEAR);
+  stack.update(75, acts());
+  stack.draw(fakeCtx(), new G.Ui(fakeCtx()));
+  H.near(a.drawn[1].alpha, 0.5, NEAR);
+  H.near(a.drawn[1].ty, 6, NEAR);
+  stack.update(100, acts());
+  stack.draw(fakeCtx(), new G.Ui(fakeCtx()));
+  H.near(a.drawn[2].alpha, 1, NEAR);
+  H.near(a.drawn[2].ty, 0, NEAR);
+});
+
+H.test('Transition_PopFadesTheRemovedScreenOutOver100ms', () => {
+  const base = probe('base'), top = probe('top');
+  const stack = stackWith({}, base, top);
+  stack.pop();
+  H.eq([stack.transition.kind, stack.transition.alpha], ['exit', 1]);
+  stack.update(50, acts());
+  H.near(stack.transition.alpha, 0.5, NEAR);
+  const ctx = fakeCtx();
+  stack.draw(ctx, new G.Ui(ctx));
+  H.near(top.drawn[top.drawn.length - 1].alpha, 0.5, NEAR);   // the fading ghost is drawn over the base
+  H.near(base.drawn[base.drawn.length - 1].alpha, 1, NEAR);
+  stack.update(60, acts());
+  H.eq(stack.transition, null, 'gone after 110 ms');
+});
+
+H.test('Transition_ExitDoesNotSlide', () => {
+  const stack = stackWith({}, probe('base'), probe('top'));
+  stack.pop();
+  H.eq(stack.transition.offsetY, 0);
+});
+
+H.test('Transition_ReduceEffectsReplacesTheSlideWithAFade', () => {
+  const stack = new G.ScreenStack({ reduceEffects: true });
+  stack.push(probe('a'));
+  H.eq([stack.transition.alpha, stack.transition.offsetY], [0, 0]);
+  stack.update(75, acts());
+  H.near(stack.transition.alpha, 0.5, NEAR);
+  H.eq(stack.transition.offsetY, 0);
+});
+
+H.test('Transition_ReplaceFadesTheOldScreenOutAndTheNewOneIn', () => {
+  const old = probe('old'), next = probe('next');
+  const stack = stackWith({}, old);
+  stack.replace(next);
+  const ctx = fakeCtx();
+  stack.draw(ctx, new G.Ui(ctx));
+  H.near(old.drawn[old.drawn.length - 1].alpha, 1, NEAR);   // ghost starts fully visible
+  H.near(next.drawn[next.drawn.length - 1].alpha, 0, NEAR); // new screen starts transparent
+});
+
+H.test('Transition_ReturnToTitleAndClearAreInstant', () => {
+  const stack = stackWith({}, probe('title'), probe('x'));
+  stack.push(probe('y'));
+  stack.returnToTitle();
+  H.eq([stack.size, stack.transition], [1, null]);
+  stack.push(probe('z'));
+  stack.clear();
+  H.eq([stack.size, stack.transition], [0, null]);
+});
+
+H.test('Transition_TimersKeepRunningWhileInputIsBlocked', () => {
+  const seen = [];
+  const screen = {
+    update(dt, actions) { seen.push({ dt, confirm: actions.confirm }); },
+    draw() {},
+  };
+  const stack = new G.ScreenStack({});
+  stack.push(screen);
+  stack.update(50, acts({ confirm: true }));
+  H.eq(seen, [{ dt: 50, confirm: false }]);   // the time passes, the key does not
+});
+
+H.test('Input_IgnoredDuringEnterTransition_ThenWorksAgain', () => {
+  const app = makeApp();
+  const title = new (S().TitleScreen)(app);
+  const stack = new G.ScreenStack(app);
+  stack.push(title);
+  stack.update(50, acts({ down: true }));
+  H.eq(title.selected, 0);
+  stack.update(200, acts());                 // transition over
+  stack.update(0, acts({ down: true }));
+  H.eq(title.selected, 1);
+});
+
+H.test('Input_ConfirmDuringEnterTransitionDoesNotActivate', () => {
+  const app = makeApp();
+  const stack = new G.ScreenStack(app);
+  stack.push(new (S().TitleScreen)(app));
+  stack.update(0, acts({ confirm: true }));  // would open NEW GAME
+  H.eq(stack.size, 1);
+});
+
+H.test('Input_IgnoredDuringExitTransition', () => {
+  const app = makeApp();
+  const title = new (S().TitleScreen)(app);
+  const stack = stackWith(app, title, new (S().NameEntryScreen)(app));
+  stack.pop();                               // NameEntry fades out; input is blocked for 100 ms
+  stack.update(10, acts({ back: true }));    // would move the title selection to QUIT
+  H.eq(title.selected, 0);
+});
+
+H.test('Input_TapIgnoredDuringATransition', () => {
+  const app = makeApp();
+  const stack = new G.ScreenStack(app);
+  stack.push(new (S().TitleScreen)(app));
+  H.eq(stack.tap(395, 306), false);
+  stack.finishTransitions();
+  H.eq(stack.tap(395, 306), true);
 });
 
 // --- Every screen draws (smoke) -----------------------------------------------------------------------------------
