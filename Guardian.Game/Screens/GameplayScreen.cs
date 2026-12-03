@@ -88,6 +88,7 @@ public sealed class GameplayScreen : Screen
         var cargo = CargoLayout.Dest(_set == SpriteSet.Classic);
         ui.Sprite(_set, "cargo_ship", cargo.Width, cargo.Height, cargo, Color.White);
 
+        if (_set == SpriteSet.Modern) DrawAlienBeams(ui);
         foreach (var e in _sim.Enemies)
             ui.Sprite(_set, Ui.EnemySprite(e.Definition.Type), e.X, e.Y, e.Definition.Width, e.Definition.Height, Color.White);
 
@@ -100,6 +101,25 @@ public sealed class GameplayScreen : Screen
             // The invulnerability blink comes from effects.json (ShipRespawned.shipEffect); classic mode has none.
             ui.Sprite(_set, "ship", ship.Left, ship.Top, GameConfig.ShipWidth, GameConfig.ShipHeight,
                 Color.White * Services.Effects.ShipAlpha);
+        }
+    }
+
+    // Tractor beam under each alien (modern set only). Visual only: the hitbox is still the 98x45 sprite rectangle.
+    // fx_alien_beam.png is 56x80 at 2x (28x40 logical); it starts at the saucer's belly (texture row 76 = logical 38).
+    private const int BeamWidth = 28, BeamHeight = 40, BeamTop = 38;
+    private const float BeamPulseHz = 1.5f;
+
+    private void DrawAlienBeams(Ui ui)
+    {
+        var beam = Services.Effects.FxTexture("fx_alien_beam");
+        if (beam is null) return;
+        float alpha = 0.825f + 0.175f * MathF.Sin(MathF.Tau * BeamPulseHz * _time);   // 0.65 .. 1.0
+        var tint = Ui.A(Color.White, alpha);
+        foreach (var e in _sim.Enemies)
+        {
+            if (e.Definition.Type != EnemyType.Alien) continue;
+            int x = e.X + (e.Definition.Width - BeamWidth) / 2;
+            ui.Texture(beam, new Rectangle(x, e.Y + BeamTop, BeamWidth, BeamHeight), tint);
         }
     }
 }
