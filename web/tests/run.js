@@ -15,6 +15,9 @@ const core = [
   'GameSimulation.js',
   'HighScores.js',
   'Storage.js',
+  'EffectsConfig.js',
+  'ParticleSystem.js',
+  'ScreenShake.js',
 ];
 const tests = [
   'fakes.js',
@@ -32,6 +35,9 @@ const tests = [
   'EventsAndInvulnerabilityTests.js',
   'GameFlowTests.js',
   'InputTests.js',
+  'EffectsLoaderTests.js',
+  'EffectsTests.js',
+  'ParticleSystemTests.js',
 ];
 
 require(path.join(__dirname, 'harness.js'));                       // attaches G.harness

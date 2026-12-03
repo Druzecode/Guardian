@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guardian</title>
+  <style>
+    @font-face {
+      font-family: "Orbitron";
+      src: url("assets/fonts/orbitron/Orbitron-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Share Tech Mono";
+      src: url("assets/fonts/share-tech-mono/ShareTechMono-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    canvas { display: block; touch-action: none; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="790" height="570"></canvas>
+  <!-- Classic scripts (no modules) in dependency order, so this works from file:// as well as http. -->
+  <script src="core/mathutil.js"></script>
+  <script src="core/GameConfig.js"></script>
+  <script src="core/EnemyCatalog.js"></script>
+  <script src="core/OriginalCollision.js"></script>
+  <script src="core/PlayerProgress.js"></script>
+  <script src="core/Entities.js"></script>
+  <script src="core/GameEvents.js"></script>
+  <script src="core/GameSimulation.js"></script>
+  <script src="core/HighScores.js"></script>
+  <script src="core/Storage.js"></script>
+  <script src="assets/data/effects.js"></script>
+  <script src="platform/Input.js"></script>
+  <script src="platform/Audio.js"></script>
+  <script src="src/effects.js"></script>
+  <script src="src/render.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
