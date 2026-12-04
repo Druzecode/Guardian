@@ -86,19 +86,22 @@ function browserLocalStorage() {
 G.KeyValueStore = KeyValueStore;
 G.createBrowserStore = () => new KeyValueStore(browserLocalStorage());
 
-// settings.json in the .NET build holds one field, LastPilot (PilotSettings.cs). Read and write failures are ignored.
+// settings.json in the .NET build holds one field, LastPilot (PilotSettings.cs). The web build adds reduceEffects:
+// true/false once the player has chosen, null while unset (the caller then falls back to prefers-reduced-motion).
+// It is only written once set, so an unset file keeps the .NET shape. Read and write failures are ignored.
 class Settings {
-  constructor(store, lastPilot = '') {
+  constructor(store, lastPilot = '', reduceEffects = null) {
     this.store = store;
     this.lastPilot = lastPilot;
+    this.reduceEffects = reduceEffects;
   }
 
   static load(store) {
     const raw = store.readJson(G.KEYS.settings, null);
-    const lastPilot = raw && typeof raw === 'object' && typeof raw.lastPilot === 'string'
-      ? G.PilotName.clean(raw.lastPilot)
-      : '';
-    return new Settings(store, lastPilot);
+    const obj = raw && typeof raw === 'object' ? raw : {};
+    const lastPilot = typeof obj.lastPilot === 'string' ? G.PilotName.clean(obj.lastPilot) : '';
+    const reduceEffects = typeof obj.reduceEffects === 'boolean' ? obj.reduceEffects : null;
+    return new Settings(store, lastPilot, reduceEffects);
   }
 
   // Keeps the name for this session even when storage is unavailable. Returns true when it was persisted.
@@ -107,8 +110,16 @@ class Settings {
     return this.save();
   }
 
+  // true/false, or null to go back to "unset" (follow the system setting). Returns true when it was persisted.
+  setReduceEffects(value) {
+    this.reduceEffects = typeof value === 'boolean' ? value : null;
+    return this.save();
+  }
+
   save() {
-    return this.store.writeJson(G.KEYS.settings, { lastPilot: this.lastPilot });
+    const data = { lastPilot: this.lastPilot };
+    if (this.reduceEffects !== null) data.reduceEffects = this.reduceEffects;
+    return this.store.writeJson(G.KEYS.settings, data);
   }
 }
 

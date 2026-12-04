@@ -21,6 +21,7 @@ class GameplayScreen {
     this.acc = 0;
     this.grace = 0;
     this.overMs = 0;
+    this.time = 0;                        // seconds; GameplayScreen._time (beam pulse)
     this.overShown = false;
     this.fireBlocked = true;              // the key that started the game may still be down: ignore fire until released
     deps.effects.reset();
@@ -47,6 +48,7 @@ class GameplayScreen {
   update(dtMs, actions, app) {
     const { input, audio, effects, renderer } = this.deps;
     const ms = dtMs;
+    this.time += dtMs / 1000;             // advances whenever the screen updates, as _time does in .NET
     renderer.backdrop.update(dtMs / 1000);   // Backdrop works in seconds
 
     if (this.sim.isGameOver) {            // waiting for the game-over panel; effects keep playing
@@ -83,8 +85,9 @@ class GameplayScreen {
     }));
   }
 
-  draw(_ctx, _ui) {
-    this.deps.renderer.drawGameplay(this.sim, this.deps.effects, this.pilot);
+  draw(ctx, ui) {
+    this.deps.renderer.drawGameplay(this.sim, this.deps.effects, this.pilot, { time: this.time });
+    this.deps.touch?.draw(ctx, ui, this.deps.input.held());   // touch buttons over the field and HUD, under the overlays
   }
 }
 

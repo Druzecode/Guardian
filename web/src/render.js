@@ -27,7 +27,7 @@ const display = (px) => `700 ${px}px ${DISPLAY}`;
 // Texture names by folder. All names are unique across folders, so the image map is flat.
 const TEXTURES = Object.freeze({
   modern: ['ship', 'shot', 'cargo_ship', 'enemy_rock_small', 'enemy_rock_big', 'enemy_comet', 'enemy_alien', 'hud_ship_icon'],
-  fx: ['fx_glow', 'fx_spark', 'fx_smoke', 'fx_ring', 'fx_debris_a', 'fx_debris_b', 'fx_debris_c'],
+  fx: ['fx_glow', 'fx_spark', 'fx_smoke', 'fx_ring', 'fx_debris_a', 'fx_debris_b', 'fx_debris_c', 'fx_alien_beam'],
   ui: ['avatar_192_round', 'avatar_ring'],   // About (AboutScreen.cs)
 });
 
@@ -111,7 +111,8 @@ class GlowTextCache {
     return e;
   }
 }
-const MODERN_SCALE = 2;   // texture px per logical px (Assets.Scale)
+const MODERN_SCALE = 2;
+const BEAM = Object.freeze({ w: 28, h: 40, top: 38, pulseHz: 1.5 });   // GameplayScreen.cs (60a4c3f)   // texture px per logical px (Assets.Scale)
 
 // Ui.EnemySprite
 const ENEMY_SPRITE = Object.freeze({
@@ -312,7 +313,8 @@ class Renderer {
   // --- gameplay (GameplayScreen.Draw) -----------------------------------------------------------------------------
 
   // fx: the effects hooks (see src/effects.js): shakeOffset, shipAlpha, drawWorld(renderer, sim), drawHud(renderer).
-  drawGameplay(sim, fx, pilot) {
+  // opts.time: the gameplay screen's clock in seconds (beam pulse). opts.modern: false would hide the beam (classic art).
+  drawGameplay(sim, fx, pilot, { time = 0, modern = true } = {}) {
     const c = this.ctx;
     this.drawStars();
 
@@ -321,6 +323,7 @@ class Renderer {
     c.translate(shake.x, C.playfieldTopOffset + shake.y);   // world space; the HUD does not shake
     // Cargo ship (CargoLayout, modern): the full field width at the bottom, all 70 rows.
     this.sprite('cargo_ship', 0, C.cargoTopY, C.playfieldWidth, 70);
+    if (modern) this.drawAlienBeams(sim, time);   // behind the saucers
     for (const e of sim.enemies) this.sprite(ENEMY_SPRITE[e.definition.type], e.x, e.y, e.definition.width, e.definition.height);
     for (const s of sim.shots) this.sprite('shot', s.x, s.y, C.shotWidth, C.shotHeight);
     const ship = sim.ship;
@@ -331,6 +334,23 @@ class Renderer {
 
     this.drawHud(sim, pilot, fx);
     fx.drawHud?.(this);
+  }
+
+  // Tractor beam under each alien (GameplayScreen.DrawAlienBeams, modern set only). Visual only: the hitbox is still the
+  // 98x45 sprite. fx_alien_beam.png is 56x80 at 2x (28x40 logical) and starts at the saucer's belly (logical y + 38),
+  // centred on the saucer; alpha pulses 0.65..1.0 at 1.5 Hz.
+  drawAlienBeams(sim, time) {
+    const img = this.images.fx_alien_beam;
+    if (!img || !img.naturalWidth) return;
+    const c = this.ctx;
+    c.save();
+    c.globalAlpha = 0.825 + 0.175 * Math.sin(2 * Math.PI * BEAM.pulseHz * time);
+    for (const e of sim.enemies) {
+      if (e.definition.type !== G.EnemyType.Alien) continue;
+      const x = e.x + Math.trunc((e.definition.width - BEAM.w) / 2);   // C# int division
+      c.drawImage(img, x, e.y + BEAM.top, BEAM.w, BEAM.h);
+    }
+    c.restore();
   }
 
   // EffectsDirector.DrawPips: three 12 px breach pips centred on world y cargoTopY + 12, x 375/395/415.

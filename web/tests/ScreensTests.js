@@ -289,6 +289,38 @@ H.test('Title_DrawsEveryItemAndTheLastPilot', () => {
   H.eq(text.includes('PILOT '), true);
 });
 
+// --- TitleScreen without QUIT (app.canQuit === false: the web build, where a tab cannot close itself) ---------------
+
+H.test('Title_NoQuit_IsNotDrawnAndHasNoHitRegion', () => {
+  const app = makeApp({ canQuit: false });
+  const title = new (S().TitleScreen)(app);
+  const ctx = fakeCtx();
+  title.draw(ctx, new G.Ui(ctx));
+  const text = drawnText(ctx);
+  for (const label of ['NEW GAME', 'HIGH SCORES', 'HOW TO PLAY', 'ABOUT']) H.eq(text.includes(label), true, label);
+  H.eq(text.includes('QUIT'), false);
+  H.eq(title.hitRegions().map((r) => r.id), [0, 1, 2, 3]);
+});
+
+H.test('Title_NoQuit_UpWrapsToAbout', () => {
+  const app = makeApp({ canQuit: false });
+  const title = new (S().TitleScreen)(app);
+  const stack = stackWith(app, title);
+  stack.update(0, acts({ up: true }));
+  H.eq(title.selected, 3);                           // ABOUT, not QUIT
+  stack.update(0, acts({ down: true }));
+  H.eq(title.selected, 0);
+});
+
+H.test('Title_NoQuit_BackDoesNothing', () => {
+  const app = makeApp({ canQuit: false });
+  const title = new (S().TitleScreen)(app);
+  const stack = stackWith(app, title);
+  stack.update(0, acts({ back: true }));
+  stack.update(0, acts({ back: true }));
+  H.eq([title.selected, app.log.quits.length, stack.size], [0, 0, 1]);
+});
+
 // --- NameEntryScreen -----------------------------------------------------------------------------------------------
 
 const nameScreen = (app) => new (S().NameEntryScreen)(app);

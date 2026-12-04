@@ -21,9 +21,8 @@
 //   // Drawing: after the field, before the HUD and the overlays (so pause draws over the buttons):
 //   touch.draw(ctx, ui, input.held());             // input.held() is a Set of the pressed actions
 //
-// Regions are in logical 790x570 coordinates (the same as the canvas transform). Pause sits over the HUD's
-// accuracy readout, which is the one overlap; move PAUSE or the HUD if that matters. The buttons overlap the
-// ship when it is near the edges. They are semi-transparent for that reason.
+// Regions are in logical 790x570 coordinates (the same as the canvas transform). Pause sits just below the HUD
+// band, clear of the accuracy readout. The buttons overlap the ship when it is near the edges. They are semi-transparent for that reason.
 //
 // NOT BUILT YET (notes for later):
 //   - Landscape hint: on a touch device held in portrait, show "ROTATE TO LANDSCAPE" over the canvas while
@@ -39,7 +38,9 @@ const REGIONS = Object.freeze([
   Object.freeze({ id: 'left', action: 'left', x: 20, y: 452, w: 120, h: 96 }),
   Object.freeze({ id: 'right', action: 'right', x: 150, y: 452, w: 120, h: 96 }),
   Object.freeze({ id: 'fire', action: 'fire', x: 590, y: 452, w: 180, h: 96 }),
-  Object.freeze({ id: 'pause', action: 'pause', x: 742, y: 4, w: 44, h: 24 }),
+  // Pause: top right, just below the 60 px HUD band, so it does not cover the HUD's accuracy readout. 44x44, the
+  // usual minimum touch target.
+  Object.freeze({ id: 'pause', action: 'pause', x: 738, y: 66, w: 44, h: 44 }),
 ]);
 
 // Shown on touch-first devices, or once a touch has been seen. Never on a mouse-only desktop.
@@ -108,17 +109,17 @@ class TouchControls {
       if (r.action === 'left' || r.action === 'right') {
         const dir = r.action === 'left' ? -1 : 1;
         ctx.beginPath();
-        ctx.moveTo(cx - dir * 14, cy);
-        ctx.lineTo(cx + dir * 12, cy - 16);
-        ctx.lineTo(cx + dir * 12, cy + 16);
+        ctx.moveTo(cx + dir * 14, cy);        // tip points the way the ship moves
+        ctx.lineTo(cx - dir * 12, cy - 16);
+        ctx.lineTo(cx - dir * 12, cy + 16);
         ctx.closePath();
         ctx.fillStyle = color;
         ctx.fill();
       } else if (r.action === 'fire') {
         ui.text('FIRE', cx, cy, ui.display(16), color, 'center');
       } else if (r.action === 'pause') {
-        ui.fill(r.x + 14, r.y + 6, 4, 12, color);
-        ui.fill(r.x + 24, r.y + 6, 4, 12, color);
+        ui.fill(cx - 7, cy - 8, 4, 16, color);   // two bars, centred in the button
+        ui.fill(cx + 3, cy - 8, 4, 16, color);
       }
     }
   }

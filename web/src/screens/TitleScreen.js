@@ -1,6 +1,8 @@
 (function () {
 'use strict';
 // Port of Guardian.Game/Screens/TitleScreen.cs (ui-spec 2): NEW GAME, HIGH SCORES, HOW TO PLAY, ABOUT, QUIT.
+// app.canQuit === false (the web build: a tab cannot close itself) drops QUIT: it is not drawn, selected or tapped,
+// and Esc does nothing. Absent or true keeps the .NET behaviour.
 const G = (globalThis.Guardian ??= {});
 G.Screens = Object.assign(G.Screens ?? {}, {});
 
@@ -19,6 +21,11 @@ class TitleScreen {
 
   get isOverlay() { return false; }
 
+  get canQuit() { return this.app.canQuit !== false; }
+
+  // Number of menu items shown: all five, or four without QUIT.
+  get count() { return this.canQuit ? LABELS.length : QUIT; }
+
   select(index) {
     if (index === this.selected) return;
     this.selected = index;
@@ -26,7 +33,7 @@ class TitleScreen {
   }
 
   moveBy(delta) {
-    this.select((this.selected + delta + LABELS.length) % LABELS.length);
+    this.select((this.selected + delta + this.count) % this.count);
   }
 
   update(dtMs, actions, app) {
@@ -40,6 +47,7 @@ class TitleScreen {
 
     // Esc moves to QUIT; a second Esc (or Enter) on QUIT exits. No confirmation, as in the original.
     if (actions.back) {
+      if (!this.canQuit) return;
       if (this.selected === QUIT) app.quit?.();
       else this.select(QUIT);
       return;
@@ -54,12 +62,12 @@ class TitleScreen {
       case 1: app.nav.push(new S.HighScoresScreen(this.app)); break;
       case 2: app.nav.push(new S.HowToPlayScreen(this.app)); break;
       case 3: app.nav.push(new S.AboutScreen(this.app)); break;
-      case QUIT: app.quit?.(); break;
+      case QUIT: if (this.canQuit) app.quit?.(); break;
     }
   }
 
   hitRegions() {
-    return LABELS.map((_, i) => ({ id: i, x: 395 - ROW_WIDTH / 2, y: rowY(i) - 17, w: ROW_WIDTH, h: 34 }));
+    return LABELS.slice(0, this.count).map((_, i) => ({ id: i, x: 395 - ROW_WIDTH / 2, y: rowY(i) - 17, w: ROW_WIDTH, h: 34 }));
   }
 
   tap(id, app) {
@@ -76,7 +84,7 @@ class TitleScreen {
     ui.rule(225, 565, 168, G.Ui.rgba(glow, 0.78));
     ui.text('ORIGINAL 2001 // MODERNIZED 2026', 395, 190, ui.mono(14), dim, 'center');
 
-    LABELS.forEach((label, i) => {
+    LABELS.slice(0, this.count).forEach((label, i) => {
       const nudge = i === this.selected ? G.Ui.nudgeOffset(this.nudge) : 0;
       ui.menuRow(label, 395, rowY(i), ROW_WIDTH, i === this.selected, { nudge });
     });

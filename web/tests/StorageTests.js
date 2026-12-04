@@ -114,6 +114,32 @@ H.test('Settings_SetLastPilot_WhenStorageFails_KeepsTheNameForThisSession', () =
   H.eq(settings.lastPilot, 'Ann');   // ignored write failure, as in PilotSettings.SetLastPilot
 });
 
+// --- Settings.reduceEffects (web only) ---------------------------------------------------------------
+
+H.test('Settings_ReduceEffects_IsNullWhenUnsetOrNotABoolean', () => {
+  H.eq(Settings.load(new KeyValueStore(G.fakes.createFakeStorage())).reduceEffects, null);
+  const bad = new KeyValueStore(G.fakes.createFakeStorage({ [KEYS.settings]: '{"lastPilot":"Ann","reduceEffects":"yes"}' }));
+  H.eq(Settings.load(bad).reduceEffects, null);
+});
+
+H.test('Settings_ReduceEffects_SurvivesReload_AndKeepsThePilot', () => {
+  const fake = G.fakes.createFakeStorage();
+  const settings = Settings.load(new KeyValueStore(fake));
+  settings.setLastPilot('Ann');
+  settings.setReduceEffects(true);
+  const again = Settings.load(new KeyValueStore(fake));
+  H.eq([again.lastPilot, again.reduceEffects], ['Ann', true]);
+  H.eq(JSON.parse(fake.data.get(KEYS.settings)), { lastPilot: 'Ann', reduceEffects: true });
+});
+
+H.test('Settings_ReduceEffects_BackToNull_IsNotWritten', () => {
+  const fake = G.fakes.createFakeStorage();
+  const settings = Settings.load(new KeyValueStore(fake));
+  settings.setReduceEffects(false);
+  settings.setReduceEffects(null);
+  H.eq(JSON.parse(fake.data.get(KEYS.settings)), { lastPilot: '' });
+});
+
 // --- PilotName (PilotSettings.cs) --------------------------------------------------------------
 
 H.test('PilotName_MaxLength_IsTwelve', () => {

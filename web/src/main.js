@@ -45,6 +45,20 @@ const store = G.createBrowserStore();
 const scores = G.HighScoreTable.load(store);
 const settings = G.Settings.load(store);
 const effects = new G.EffectsDirector(G.EffectsConfig.fromData(G.EffectsData));
+// On-screen buttons for gameplay: shown on a coarse (touch-first) pointer or after the first touch.
+// ?touch forces them on (desktop testing and screenshots).
+const touch = new G.TouchControls(params.has('touch') ? { touched: true } : {});
+touch.attach(canvas);
+
+// Reduce effects: the saved setting if the player chose one, else the system's prefers-reduced-motion.
+// Applies to the particles/shake/flashes (EffectsDirector) and to the screen transitions (ScreenStack).
+const motionQuery = (() => { try { return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null; } catch { return null; } })();
+function applyReduceEffects() {
+  const reduce = settings.reduceEffects ?? motionQuery?.matches ?? false;
+  effects.reduceEffects = reduce;
+  app.reduceEffects = reduce;
+}
+motionQuery?.addEventListener?.('change', applyReduceEffects);   // follows the system while no setting is saved
 let renderer = null;
 let ui = null;
 let stack = null;
@@ -55,18 +69,20 @@ const app = {
   settings,
   backdrop: null,                     // set once the renderer exists
   version: VERSION,
+  canQuit: false,                     // a browser tab cannot close itself: the title hides QUIT
+  reduceEffects: false,               // set by applyReduceEffects()
   // NameEntry and GameOver call this: clear down to the title, then push a fresh game.
   startGame(pilot) {
     stack.returnToTitle();
-    stack.push(new G.GameplayScreen(app, { input, audio, effects, renderer }, pilot));
+    stack.push(new G.GameplayScreen(app, { input, audio, effects, renderer, touch }, pilot));
   },
-  quit() {
-    globalThis.close?.();             // only closes a tab the page opened itself; otherwise nothing happens
-  },
+  quit() {},                          // unreachable while canQuit is false
   openUrl(url) {
     globalThis.open?.(url, '_blank', 'noopener');
   },
 };
+
+applyReduceEffects();
 
 const topIs = (cls) => !!cls && stack?.top instanceof cls;
 const gameplayOnTop = () => topIs(G.GameplayScreen) && !stack.top.sim.isGameOver;
@@ -85,11 +101,18 @@ document.addEventListener('visibilitychange', () => {
   if (gameplayOnTop()) stack.top.pause(stack.context);
 });
 
+let lastRegions = null;
+
 // One frame. Only the top screen updates (and moves the backdrop); effects run on every screen except pause.
 function update(frameMs) {
   const dt = frameMs / 1000;
   stack.update(frameMs, input.actions());            // the stack and its screens take milliseconds
   if (!topIs(G.GameplayScreen)) input.sample();   // keep the sim latch empty while the sim is not stepping
+
+  // Touch buttons only during live gameplay; their regions feed the input's pointer source (touch.js note).
+  touch.setActive(gameplayOnTop());
+  const regions = touch.regions();
+  if (regions !== lastRegions) { input.setPointerRegions(regions); lastRegions = regions; }
 
   const paused = topIs(G.Screens.PauseScreen);
   audio.setPaused(paused);
@@ -154,6 +177,8 @@ G.App = Object.freeze({
   store,
   effects,
   perf,
+  touch,
+  get reduceEffects() { return app.reduceEffects; },
 });
 
 let last = null;

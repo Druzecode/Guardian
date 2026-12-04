@@ -166,6 +166,27 @@ H.test('Draw_LabelsTheFireButtonAndDrawsEveryButton', () => {
   H.eq(ctx.calls.filter((c) => c[0] === 'fillRect' && c[5] !== undefined).length >= 4, true);
 });
 
+H.test('Draw_ArrowsPointTheWayTheShipMoves', () => {
+  // Regression: the LEFT button drew a right-pointing triangle and vice versa (found in the P3f touch screenshot).
+  const touch = new G.TouchControls({ coarse: true });
+  touch.setActive(true);
+  const ctx = recordingCtx();
+  const tris = [];
+  Object.assign(ctx, {
+    beginPath() { tris.push([]); },
+    moveTo(x, y) { tris.at(-1).push({ x, y }); },
+    lineTo(x, y) { tris.at(-1).push({ x, y }); },
+  });
+  touch.draw(ctx, new G.Ui(ctx));
+  const arrows = tris.filter((t) => t.length === 3);           // the two arrow triangles (tip first)
+  H.eq(arrows.length, 2);
+  const tipSide = (t) => Math.sign(t[0].x - t[1].x);           // -1: tip on the left, +1: tip on the right
+  const centreX = (id) => { const r = G.TouchRegions.find((g) => g.id === id); return r.x + r.w / 2; };
+  const byButton = (id) => arrows.find((t) => Math.abs(t[0].x - centreX(id)) < 20);
+  H.eq(tipSide(byButton('left')), -1, 'left arrow points left');
+  H.eq(tipSide(byButton('right')), 1, 'right arrow points right');
+});
+
 // --- into the input source ---------------------------------------------------------------------------------------
 
 H.test('Input_FireButtonHoldsFireOnlyWhenActive', () => {
