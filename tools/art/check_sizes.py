@@ -38,7 +38,7 @@ FRAMES = {
 HUD_ICON = (56, 56)                     # logical 28x28
 FX = {"fx_glow": (128, 128), "fx_ring": (128, 128), "fx_smoke": (64, 64), "fx_spark": (16, 16),
       "star_glint": (16, 16), "shot_glow": (48, 108), "fx_debris_a": (20, 20), "fx_debris_b": (24, 16),
-      "fx_debris_c": (16, 24)}
+      "fx_debris_c": (16, 24), "fx_alien_beam": (56, 80)}
 
 
 UI = {"avatar_192": (192, 192), "avatar_192_round": (192, 192), "avatar_ring": (204, 204)}   # ui-spec.md section 7

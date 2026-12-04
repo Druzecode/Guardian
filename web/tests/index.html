@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Guardian core tests</title>
+  <style>
+    body { font-family: Consolas, monospace; margin: 16px; background: #111; color: #ddd; }
+    #summary { font-size: 20px; font-weight: bold; }
+    #summary.pass { color: #6f6; }
+    #summary.fail { color: #f66; }
+    #log { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div id="summary">running...</div>
+  <pre id="log"></pre>
+
+  <!-- Same order as tests/run.js. Classic scripts only (no modules), so file:// works. -->
+  <script src="harness.js"></script>
+  <script src="../core/mathutil.js"></script>
+  <script src="../core/GameConfig.js"></script>
+  <script src="../core/EnemyCatalog.js"></script>
+  <script src="../core/OriginalCollision.js"></script>
+  <script src="../core/PlayerProgress.js"></script>
+  <script src="../core/Entities.js"></script>
+  <script src="../core/GameEvents.js"></script>
+  <script src="../core/GameSimulation.js"></script>
+  <script src="../core/HighScores.js"></script>
+  <script src="../core/Storage.js"></script>
+  <script src="../core/EffectsConfig.js"></script>
+  <script src="../core/ParticleSystem.js"></script>
+  <script src="../core/ScreenShake.js"></script>
+  <script src="../assets/data/effects.js"></script>
+  <script src="../platform/Input.js"></script>
+  <script src="../src/render.js"></script>
+  <script src="../src/ui.js"></script>
+  <script src="../src/screens/ScreenStack.js"></script>
+  <script src="../src/screens/TitleScreen.js"></script>
+  <script src="../src/screens/NameEntryScreen.js"></script>
+  <script src="../src/screens/HighScoresScreen.js"></script>
+  <script src="../src/screens/HowToPlayScreen.js"></script>
+  <script src="../src/screens/AboutScreen.js"></script>
+  <script src="../src/screens/PauseScreen.js"></script>
+  <script src="../src/screens/GameOverScreen.js"></script>
+  <script src="../src/touch.js"></script>
+  <script src="fakes.js"></script>
+  <script src="MathUtilTests.js"></script>
+  <script src="GameConfigTests.js"></script>
+  <script src="EnemyCatalogTests.js"></script>
+  <script src="OriginalCollisionTests.js"></script>
+  <script src="PlayerProgressTests.js"></script>
+  <script src="HighScoreTableTests.js"></script>
+  <script src="StorageTests.js"></script>
+  <script src="InputTests.js"></script>
+  <script src="EffectsLoaderTests.js"></script>
+  <script src="EffectsTests.js"></script>
+  <script src="ParticleSystemTests.js"></script>
+  <script src="ScreensTests.js"></script>
+  <script src="TouchTests.js"></script>
+  <script src="SimulationKit.js"></script>
+  <script src="ShipMovementTests.js"></script>
+  <script src="ShotAndCollisionTests.js"></script>
+  <script src="SpawnAndMovementTests.js"></script>
+  <script src="EventsAndInvulnerabilityTests.js"></script>
+  <script src="GameFlowTests.js"></script>
+
+  <script>
+    (function () {
+      var logEl = document.getElementById('log');
+      var summaryEl = document.getElementById('summary');
+      var lines = [];
+      var result = globalThis.Guardian.harness.run(function (line) {
+        lines.push(line);
+      });
+      logEl.textContent = lines.join('\n');
+      summaryEl.textContent = result.passed + ' passed, ' + result.failed + ' failed, ' + result.total + ' total';
+      summaryEl.className = result.failed === 0 ? 'pass' : 'fail';
+      document.body.setAttribute('data-result', result.failed === 0 ? 'pass' : 'fail');
+    })();
+  </script>
+</body>
+</html>

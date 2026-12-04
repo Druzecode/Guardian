@@ -99,12 +99,37 @@ def fx_shot_glow():
     return img
 
 
+def fx_alien_beam():
+    """56x80 tractor beam drawn under the alien saucer (visual only, not in the hitbox).
+
+    Pre-coloured alien green (not tinted in game): a cone 20 px wide at the top
+    opening to 52 px at the bottom, bright at the top and fading out toward the
+    bottom, with a brighter core and faint horizontal scan bands.
+    """
+    w, h = 56, 80
+    core, edge = (190, 255, 210), (60, 255, 110)       # pale green core -> alien green #3CFF6E edge
+    img = Image.new("RGBA", (w, h))
+    px = img.load()
+    for y in range(h):
+        t = (y + .5) / h
+        half = 10 + 16 * t                             # half-width: 10 at the top -> 26 at the bottom
+        fade = (1 - t) ** 1.4 * clamp(t / 0.08)        # soft start under the saucer, fades out downward
+        scan = 0.82 + 0.18 * math.cos(2 * math.pi * y / 7.0)
+        for x in range(w):
+            u = abs(x + .5 - w / 2) / half             # 0 axis .. 1 cone edge
+            side = clamp((1.0 - u) / 0.35)             # soft cone edge
+            body = 0.40 + 0.60 * (1 - clamp(u)) ** 2   # brighter core
+            c = tuple(int(edge[i] + (core[i] - edge[i]) * (1 - clamp(u)) ** 2) for i in range(3))
+            px[x, y] = c + (int(255 * 0.85 * clamp(side * body * fade * scan)),)
+    return img
+
+
 def main():
     items = {
         "fx_glow": fx_glow(), "fx_spark": fx_spark(), "fx_ring": fx_ring(),
         "fx_smoke": fx_smoke(), "star_glint": fx_star_glint(), "shot_glow": fx_shot_glow(),
         "fx_debris_a": fx_debris(20, 20, "a"), "fx_debris_b": fx_debris(24, 16, "b"),
-        "fx_debris_c": fx_debris(16, 24, "c"),
+        "fx_debris_c": fx_debris(16, 24, "c"), "fx_alien_beam": fx_alien_beam(),
     }
     for name, img in items.items():
         save_png(img, os.path.join(FX_DIR, name + ".png"))

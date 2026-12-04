@@ -82,6 +82,9 @@ public sealed class EffectsDirector : IDisposable
         _audio = new AudioPlayer(_cfg, contentDir);
     }
 
+    /// <summary>An fx texture from Content/Textures/fx by name (e.g. "fx_alien_beam"), or null when it is not shipped.</summary>
+    public Texture2D? FxTexture(string name) => _fx.TryGetValue(name, out var t) ? t : null;
+
     // --- Values the HUD reads ---------------------------------------------------------
 
     /// <summary>World-space shake offset for the playfield (the HUD does not shake).</summary>
