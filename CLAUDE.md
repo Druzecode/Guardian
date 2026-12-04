@@ -71,3 +71,17 @@ Music: `Audio/music_guardian.ogg` plays through `MediaPlayer` (looping `Song`). 
 **Key docs** (`docs/`): `port-design.md` (timing, per-tick order, preserved vs changed behaviour), `gameplay-reference.md` (what the original code does, with `file:line`), `art-direction.md`, `ui-spec.md`, `effects-spec.md` (the effects.json contract).
 
 **Things to know:** all timers use the original px-per-tick with periods rounded up to 15.625 ms (`GameConfig.TimerTickMs`); the world is 790x510 drawn 60 px down in a 790x570 canvas; hit-testing is precise AABB by default, `CollisionMode.Original` for the faithful version; enemies are identified by `EnemyType`, not bitmap size.
+
+## Web port (web/)
+
+A client-only browser port (branch `web-port`). Plain HTML5 and JavaScript, no framework, no build step. See `docs/web/proposal.md` (decisions, status).
+
+**Layout** (`web/`): `core/` (ported `Guardian.Core`: GameConfig, EnemyCatalog, OriginalCollision, PlayerProgress, GameSimulation, GameEvents, Entities, HighScores, Storage, EffectsConfig, ParticleSystem, ScreenShake, mathutil); `platform/` (`Input.js`, `Audio.js`); `src/` (`main.js` entry, `render.js`, `effects.js`, `gameplay.js`, `ui.js`, `touch.js`); `src/screens/` (ScreenStack and the menu screens); `assets/` (synced copy, see below); `tests/` (node and browser test runner); `index.html` is the game page.
+
+**Conventions (Option A):** classic `<script>` tags only (no modules, no bundler), so `file://` works. Every file is an IIFE with `const G = (globalThis.Guardian ??= {});` and attaches to `G`. Load order is harness, core, platform, src, tests. `web/index.html` and `web/tests/index.html` set it, and `web/tests/run.js` mirrors it, so add new files to both.
+
+**Run and test:** double-click `web/index.html`, or `python -m http.server` in `web/`. Tests: `node web/tests/run.js` (exit code 1 on failure), or open `web/tests/index.html`. Deploy: `.github/workflows/pages.yml` runs the node tests and publishes `web/` (without `tests/`) to GitHub Pages. Repo setting: Settings > Pages > Source: GitHub Actions.
+
+**C#→JS gotchas** (use the helpers, do not inline the JS operator): `G.roundHalfEven` for `Math.Round` (banker's), `G.idiv` for integer division, `G.clamp` for `Math.Clamp`. `G.SeededRandom` (mulberry32) replaces `System.Random`, so seeded sequences do not match .NET. Events are frozen objects with `kind` (the C# record name), not `type`. `GameSimulation.update(dtMs)` and the screen stack take milliseconds, quantised to 100 ns ticks like `TimeSpan`.
+
+**Assets:** `web/assets/` is a copy of `Guardian.Game/Content` (textures, fonts, audio, `data/effects.json` plus the generated `data/effects.js`). Re-run `node tools/web/sync_assets.js` after any art or audio change. Saves are in `localStorage` under `guardian.v1.scores` and `guardian.v1.settings` (`KEYS` in `core/Storage.js`), with an in-memory fallback when storage is blocked.

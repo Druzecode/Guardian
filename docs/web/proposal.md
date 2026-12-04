@@ -2,6 +2,20 @@
 
 **Verdict: feasible, low risk.** A client-only HTML5 + plain-JavaScript Guardian needs no framework and no server, and can reach parity with the .NET build.
 
+## Status
+
+Commit ids are from `git log --oneline` on `web-port`.
+
+| Phase | Status | Commits |
+|---|---|---|
+| P1: core port, storage, input, assets | Done | `1cbd139` |
+| P2: playable modern-look game, effects core, Pages deploy | Done | `55630e0` |
+| P3: effects director, menu screens, screen transitions, screen stack wired into the game | Nearly done. Open: `web/assets` is not re-synced for the new alien art and beam texture (not committed); About avatar textures are not in the loader; the reduce-effects setting is stored but not yet in the UI | `01899eb`, `04e1100` |
+| Alien art: .NET content and the tractor beam | Done in .NET. The web copy waits for `tools/web/sync_assets.js` | `5232746` (art), `60a4c3f` (beam in .NET) |
+| P4: delivery and polish | Partial. Done: GitHub Pages workflow, web README, touch controls module (wiring in progress). Not started: itch.io upload, WOFF2 fonts, Safari MP3 (ffmpeg is not installed; decision pending), PWA, landscape hint, hidden name-entry input | `55630e0`, `04e1100` |
+
+The `web-spike/` paths in the sections below predate the rename to `web/` (P1). The spike's sprites are no longer in `web/assets`.
+
 Supporting docs: [feasibility.md](feasibility.md), [options.md](options.md), [asset-inventory.md](asset-inventory.md), [delivery-options.md](delivery-options.md). The proof of concept is in `web-spike/`.
 
 ## What was proven
