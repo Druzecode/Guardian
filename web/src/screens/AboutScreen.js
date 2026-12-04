@@ -40,8 +40,8 @@ class AboutScreen {
 
     ui.menuBackdrop(this.app.backdrop);
     ui.panel(165, 125, 460, 330);
-    ui.spaced('GUARDIAN', 395, 165, ui.display(34), 6, ink, G.Ui.rgba(glow, 0.14));
-    ui.rule(195, 595, 197, G.Ui.rgba(teal, 0.35));
+    // No "GUARDIAN" logo or top rule here: AboutScreen.Draw in the .NET build has neither (the ui-spec 7 mockup
+    // does). The web build matches the shipped .NET screen.
 
     // Avatar 96x96 with a ring at 102x102. Textures are the 2x source, drawn scaled.
     const avatarDrawn = ui.image('avatar_192_round', 195, 217, 96, 96);

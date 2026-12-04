@@ -21,6 +21,9 @@ const ENEMY_SPRITE = Object.freeze({
   BigRock: 'enemy_rock_big', Comet: 'enemy_comet', Alien: 'enemy_alien', SmallRock: 'enemy_rock_small',
 });
 
+// Ui.cs:30, the halo offsets for glowing text (logical px).
+const HALO = Object.freeze([[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2]]);
+
 class Ui {
   // images: name -> loaded HTMLImageElement (missing or unloaded entries are skipped).
   constructor(ctx, images = {}) {
@@ -80,17 +83,22 @@ class Ui {
   }
 
   // Centred text with extra letter spacing, optional glow (ui-spec: letter-spacing and teal bloom on titles).
+  // Ui.Spaced (Ui.cs:175-185): centred, letter-spaced text. The glow is the .NET halo, not a blur: the whole string is
+  // drawn first in the glow colour at 8 offsets of +-2 logical px (Ui.cs:30), then once in the text colour on top.
   spaced(s, cx, cy, font, spacing, color, glow = null) {
     const c = this.ctx;
     c.font = font;
     const chars = [...s];
     const widths = chars.map((ch) => c.measureText(ch).width);
-    let x = cx - (widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chars.length - 1)) / 2;
-    c.save();
-    if (glow) { c.shadowColor = glow; c.shadowBlur = 12; }
-    chars.forEach((ch, i) => { this.text(ch, x, cy, font, color); x += widths[i] + spacing; });
-    c.restore();
+    const left = cx - (widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chars.length - 1)) / 2;
+    const run = (dx, dy, col) => {
+      let x = left + dx;
+      chars.forEach((ch, i) => { this.text(ch, x, cy + dy, font, col); x += widths[i] + spacing; });
+    };
+    if (glow) for (const [dx, dy] of HALO) run(dx, dy, glow);
+    run(0, 0, color);
   }
+
 
   // Shortens s from the end until it fits maxWidth (no ellipsis, as render.js does not use one).
   clip(font, s, maxWidth) {

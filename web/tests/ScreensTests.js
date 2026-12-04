@@ -477,6 +477,14 @@ H.test('About_DrawsTheFallbackDiscWhenTheAvatarIsMissing', () => {
   H.eq(drawnText(ctx).includes('D'), true);
 });
 
+H.test('About_HasNoLogo_LikeTheDotNetScreen', () => {
+  // AboutScreen.Draw (.NET) draws no "GUARDIAN" logo; the web build matches it, not the mockup.
+  const app = makeApp();
+  const ctx = fakeCtx();
+  new (S().AboutScreen)(app).draw(ctx, new G.Ui(ctx, {}));
+  H.eq(drawnText(ctx).join('').includes('GUARDIAN'), false);
+});
+
 H.test('About_DrawsTheVersionFromTheApp', () => {
   const app = makeApp();
   const ctx = fakeCtx();
@@ -562,6 +570,26 @@ H.test('GameOver_AnyKeySkipsTheCountUp', () => {
   const screen = new (S().GameOverScreen)(app, result(1000));
   stackWith(app, screen).update(100, acts({ anyKey: true }));
   H.near(screen.time, 0.7, 1e-9);
+});
+
+// Ui.spaced glow matches the .NET halo (Ui.cs:30, :183): 8 copies in the glow colour at +-2 px, then the text on top.
+H.test('Ui_SpacedGlow_IsTheDotNetHalo_NotABlur', () => {
+  const ctx = fakeCtx();
+  new G.Ui(ctx).spaced('AB', 100, 50, '10px x', 0, '#FFFFFF', 'rgba(1,2,3,0.14)');
+  const a = ctx.calls.filter((c) => c[0] === 'fillText' && c[1] === 'A');
+  H.eq(a.length, 9);
+  const main = a.at(-1);
+  H.eq(main[4], '#FFFFFF');                                         // drawn last, in the text colour
+  const offsets = a.slice(0, 8).map((c) => [c[2] - main[2], c[3] - main[3]]);
+  H.eq(offsets, [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2]]);
+  H.eq(a.slice(0, 8).every((c) => c[4] === 'rgba(1,2,3,0.14)'), true);
+  H.eq(ctx.shadowBlur, 0);                                          // no blur
+});
+
+H.test('Ui_SpacedWithoutGlow_DrawsEachCharacterOnce', () => {
+  const ctx = fakeCtx();
+  new G.Ui(ctx).spaced('AB', 100, 50, '10px x', 0, '#FFFFFF');
+  H.eq(drawnText(ctx), ['A', 'B']);
 });
 
 H.test('GameOver_CountUpShowsTheScoreProgressively', () => {
