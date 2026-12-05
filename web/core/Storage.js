@@ -89,11 +89,16 @@ G.createBrowserStore = () => new KeyValueStore(browserLocalStorage());
 // settings.json in the .NET build holds one field, LastPilot (PilotSettings.cs). The web build adds reduceEffects:
 // true/false once the player has chosen, null while unset (the caller then falls back to prefers-reduced-motion).
 // It is only written once set, so an unset file keeps the .NET shape. Read and write failures are ignored.
+// Touch support (docs/web/touch-design.md §7) adds three booleans, also written only once they are true:
+//   touchSwap (BUTTON SIDE: SWAPPED = FIRE on the left), muted (SOUND off), touchTutorialSeen (first-run overlay shown).
+const FLAGS = Object.freeze(['touchSwap', 'muted', 'touchTutorialSeen']);
+
 class Settings {
-  constructor(store, lastPilot = '', reduceEffects = null) {
+  constructor(store, lastPilot = '', reduceEffects = null, flags = {}) {
     this.store = store;
     this.lastPilot = lastPilot;
     this.reduceEffects = reduceEffects;
+    for (const f of FLAGS) this[f] = flags[f] === true;
   }
 
   static load(store) {
@@ -101,7 +106,15 @@ class Settings {
     const obj = raw && typeof raw === 'object' ? raw : {};
     const lastPilot = typeof obj.lastPilot === 'string' ? G.PilotName.clean(obj.lastPilot) : '';
     const reduceEffects = typeof obj.reduceEffects === 'boolean' ? obj.reduceEffects : null;
-    return new Settings(store, lastPilot, reduceEffects);
+    const flags = Object.fromEntries(FLAGS.map((f) => [f, obj[f] === true]));
+    return new Settings(store, lastPilot, reduceEffects, flags);
+  }
+
+  // touchSwap / muted / touchTutorialSeen. Returns true when it was persisted.
+  setFlag(name, value) {
+    if (!FLAGS.includes(name)) return false;
+    this[name] = value === true;
+    return this.save();
   }
 
   // Keeps the name for this session even when storage is unavailable. Returns true when it was persisted.
@@ -119,6 +132,7 @@ class Settings {
   save() {
     const data = { lastPilot: this.lastPilot };
     if (this.reduceEffects !== null) data.reduceEffects = this.reduceEffects;
+    for (const f of FLAGS) if (this[f]) data[f] = true;
     return this.store.writeJson(G.KEYS.settings, data);
   }
 }

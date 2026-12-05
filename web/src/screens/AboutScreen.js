@@ -25,13 +25,19 @@ class AboutScreen {
     if (actions.anyKey) app.nav.pop();
   }
 
+  get hasBack() { return true; }
+
+  // Touch (touch-design §7): the URL is a tap target that opens the repo; a tap elsewhere returns.
   hitRegions() {
-    // Tapping the screen returns, like any key. The URL itself is not a link (ui-spec 7).
-    return [{ id: 'any', x: 0, y: 0, w: G.GameConfig.screenWidth, h: G.GameConfig.screenHeight }];
+    return [
+      { id: 'url', x: 315, y: 278, w: 360, h: 22 },
+      { id: 'any', x: 0, y: 0, w: G.GameConfig.screenWidth, h: G.GameConfig.screenHeight },
+    ];
   }
 
-  tap(_id, app) {
-    app.nav.pop();
+  tap(id, app) {
+    if (id === 'url') app.openUrl?.(REPOSITORY_URL);
+    else app.nav.pop();
   }
 
   draw(ctx, ui) {
@@ -60,7 +66,8 @@ class AboutScreen {
     ui.text('MODERNIZED IN .NET / MONOGAME 2026', 395, 377, mono14, ink, 'center');
     ui.text(`VERSION ${this.app.version ?? '0.0.0'}`, 395, 401, mono14, dim, 'center');
     ui.text('FONTS  ORBITRON + SHARE TECH MONO (SIL OFL 1.1)', 395, 423, mono12, dim, 'center');
-    ui.text('Enter opens the repo in the browser      ESC  BACK', 395, 441, mono12, dim, 'center');
+    if (this.app.lastInput === 'touch') ui.text('TAP THE LINK TO OPEN   TAP ELSEWHERE TO RETURN', 395, 441, mono12, dim, 'center');
+    else ui.text('Enter opens the repo in the browser      ESC  BACK', 395, 441, mono12, dim, 'center');
   }
 }
 

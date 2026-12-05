@@ -11,6 +11,28 @@ const CONTROLS = Object.freeze([
   { keys: ['ESC'], label: 'MENU' },
 ]);
 
+// Touch (touch-design §4): the on-screen buttons instead of key caps. 'L', 'R', 'II' are drawn as glyphs.
+const TOUCH_CONTROLS = Object.freeze([
+  { keys: ['L', 'R'], label: 'MOVE' },
+  { keys: ['FIRE'], label: 'FIRE' },
+  { keys: ['II'], label: 'PAUSE' },
+]);
+const tri = (dir) => (ctx, cx, cy, color) => {
+  ctx.beginPath();
+  ctx.moveTo(cx + dir * 6, cy);            // tip points the way the ship moves
+  ctx.lineTo(cx - dir * 5, cy - 7);
+  ctx.lineTo(cx - dir * 5, cy + 7);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+};
+const GLYPHS = Object.freeze({
+  L: tri(-1),
+  R: tri(1),
+  II: (ctx, cx, cy, color) => { ctx.fillStyle = color; ctx.fillRect(cx - 5, cy - 6, 3, 12); ctx.fillRect(cx + 2, cy - 6, 3, 12); },
+});
+const OVERLAY_ROW = Object.freeze({ x: 475, y: 120, w: 210, h: 48 });
+
 const ENEMY_ROWS = Object.freeze([
   { type: 'SmallRock', name: 'SMALL ROCK', note: 'falls straight down' },
   { type: 'BigRock', name: 'BIG ROCK', note: 'splits into two small rocks' },
@@ -31,12 +53,21 @@ class HowToPlayScreen {
     if (actions.anyKey) app.nav.pop();
   }
 
+  get hasBack() { return true; }
+
+  get touch() { return this.app.lastInput === 'touch'; }
+
+  // SHOW CONTROLS OVERLAY replays the first-run overlay (touch-design §4, §6). Touch devices only.
+  get showsOverlayRow() { return this.touch && typeof this.app.showControlsOverlay === 'function'; }
+
   hitRegions() {
-    return [{ id: 'any', x: 0, y: 0, w: G.GameConfig.screenWidth, h: G.GameConfig.screenHeight }];
+    const any = { id: 'any', x: 0, y: 0, w: G.GameConfig.screenWidth, h: G.GameConfig.screenHeight };
+    return this.showsOverlayRow ? [{ id: 'overlay', ...OVERLAY_ROW }, any] : [any];
   }
 
-  tap(_id, app) {
-    app.nav.pop();
+  tap(id, app) {
+    if (id === 'overlay') app.showControlsOverlay();
+    else app.nav.pop();
   }
 
   draw(ctx, ui) {
@@ -50,20 +81,27 @@ class HowToPlayScreen {
     ui.text('HOW TO PLAY', 395, 72, ui.display(24), ink, 'center');
     ui.rule(105, 685, 96, G.Ui.rgba(teal, 0.35));
 
-    // Controls: key caps, then the label 14 px after the last cap.
+    // Controls: key caps (or, on touch, the on-screen button pictograms), then the label 14 px after the last cap.
     ui.text('CONTROLS', 107, 118, mono12, dim);
     let x = 107;
-    for (const { keys, label } of CONTROLS) {
+    for (const { keys, label } of this.touch ? TOUCH_CONTROLS : CONTROLS) {
       for (const key of keys) {
-        const w = Math.ceil(ui.width(key, mono13)) + 20;
+        const w = key in GLYPHS ? 26 : Math.ceil(ui.width(key, mono13)) + 20;
         ui.fill(x, 132, w, 26, G.Ui.SPEC.keyCap);
         ui.border(x, 132, w, 26, teal);
-        ui.text(key, x + w / 2, 145, mono13, ink, 'center');
+        if (key in GLYPHS) GLYPHS[key](ctx, x + w / 2, 145, ink);
+        else ui.text(key, x + w / 2, 145, mono13, ink, 'center');
         x += w + 6;
       }
       x -= 6;
       ui.text(label, x + 14, 145, mono14, ink);
       x += 14 + ui.width(label, mono14) + 24;
+    }
+    if (this.showsOverlayRow) {
+      const r = OVERLAY_ROW;
+      ui.fill(r.x, r.y, r.w, r.h, this.pressedRegion === 'overlay' ? G.Ui.rgba(teal, 0.45) : 'rgba(6,10,26,0.6)');
+      ui.border(r.x, r.y, r.w, r.h, G.Ui.rgba(teal, 0.6));
+      ui.text('SHOW CONTROLS OVERLAY', r.x + r.w / 2, r.y + r.h / 2, ui.display(11), ink, 'center');
     }
 
     ui.text('ENEMIES', 107, 188, mono12, dim);
@@ -96,7 +134,8 @@ class HowToPlayScreen {
       ui.text(text, 185, y, mono13, ink);
     });
 
-    ui.text('ANY KEY / ESC  BACK', 395, 524, mono12, dim, 'center');
+    if (this.app.lastInput === 'touch') ui.text('TAP ANYWHERE TO RETURN', 395, 524, mono12, dim, 'center');
+    else ui.text('ANY KEY / ESC  BACK', 395, 524, mono12, dim, 'center');
   }
 }
 

@@ -144,11 +144,17 @@ class Ui {
 
   // Menu row (ui-spec common navigation): highlight 320x34 (or w x 34) with teal fill at 25% and a glow border,
   // a 9x14 chevron 14 px inside the left edge, centred label. nudge shifts the chevron (selection change).
-  menuRow(label, cx, cy, w, selected, { font = this.display(18), nudge = 0 } = {}) {
+  // h: row height (34; touch rows are 48). outlined: idle rows get a panel fill and teal 43% border, so they read as
+  // buttons on touch (touch-design §4).
+  menuRow(label, cx, cy, w, selected, { font = this.display(18), nudge = 0, h = 34, outlined = false } = {}) {
     const x = cx - w / 2;
+    if (!selected && outlined) {
+      this.fill(x, cy - h / 2, w, h, 'rgba(6,10,26,0.6)');
+      this.border(x, cy - h / 2, w, h, rgba(this.colors.teal, 0.43));
+    }
     if (selected) {
-      this.fill(x, cy - 17, w, 34, rgba(this.colors.teal, 0.25));
-      this.border(x, cy - 17, w, 34, rgba(this.colors.glow, 0.8));
+      this.fill(x, cy - h / 2, w, h, rgba(this.colors.teal, 0.25));
+      this.border(x, cy - h / 2, w, h, rgba(this.colors.glow, 0.8));
       const cxp = x + 14 + nudge;
       const c = this.ctx;
       c.beginPath();
@@ -172,6 +178,23 @@ class Ui {
       this.border(rect.x, rect.y, rect.w, rect.h, rgba(this.colors.teal, 0.35));
     }
     this.text(label, rect.x + rect.w / 2, rect.y + rect.h / 2, font, selected ? this.colors.ink : this.colors.dim, 'center');
+  }
+
+  // BACK chip (touch-design §4): a panel-style button with a chevron, at the rect the app provides.
+  backChip(rect, pressed = false) {
+    const { teal, glow, ink } = this.colors;
+    this.fill(rect.x, rect.y, rect.w, rect.h, pressed ? G.Ui.rgba(teal, 0.45) : 'rgba(6,10,26,0.88)');
+    this.border(rect.x, rect.y, rect.w, rect.h, pressed ? G.Ui.rgba(glow, 0.8) : G.Ui.rgba(teal, 0.6));
+    const c = this.ctx;
+    const cx = rect.x + 16, cy = rect.y + rect.h / 2;
+    c.beginPath();
+    c.moveTo(cx + 6, cy - 8);
+    c.lineTo(cx - 2, cy);
+    c.lineTo(cx + 6, cy + 8);
+    c.closePath();
+    c.fillStyle = glow;
+    c.fill();
+    this.text('BACK', rect.x + 36, cy, this.display(14), ink);
   }
 
   // --- statics ------------------------------------------------------------------------------------------------------

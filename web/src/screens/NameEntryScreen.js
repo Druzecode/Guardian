@@ -8,10 +8,12 @@ G.Screens = Object.assign(G.Screens ?? {}, {});
 const FLASH_SECONDS = 0.15;     // red border after an empty Enter
 const CURSOR_PERIOD = 1.06;     // 530 ms on, 530 ms off
 
-// MOBILE NOTE (not built yet): phones need the soft keyboard, which only opens for a focused text field.
-// When touch support lands, add a visually hidden <input> here: focus it on enter(), and feed its `input`
-// events into type() (and its Backspace into deleteChar()). Input.js already ignores key events from
-// INPUT/TEXTAREA targets, so the game keys and the typed text will not be counted twice.
+// Touch (touch-design.md section 5): when app.nameInput (G.NameInput, src/nameInput.js) exists and the player is on
+// touch, a real <input> is laid over the field and the device keyboard is used. The canvas then draws the field
+// frame, START and BACK, but not the text. The keyboard path below is unchanged.
+const TOUCH_FIELD = Object.freeze({ x: 215, y: 242, w: 360, h: 48 });
+const TOUCH_START = Object.freeze({ id: 'start', x: 295, y: 328, w: 200, h: 52 });
+
 class NameEntryScreen {
   constructor(app) {
     this.app = app;
@@ -23,6 +25,36 @@ class NameEntryScreen {
   }
 
   get isOverlay() { return false; }
+
+  get hasBack() { return true; }
+
+  // --- Touch: device keyboard via G.NameInput -------------------------------------------------------------
+  enter(ctx) {
+    this.ctx = ctx ?? this.ctx;   // the stack's context (has nav), for BACK from the overlay
+    const ni = this.app.nameInput;
+    const touch = this.app.lastInput === 'touch' || G.detectCoarsePointer?.() === true;
+    if (!ni || !touch) return;
+    this.overlay = ni;
+    ni.show({
+      value: this.name,
+      fieldRect: TOUCH_FIELD,
+      onChange: (v) => { this.name = v; this.selectAll = false; },
+      onSubmit: () => this.start(this.ctx ?? this.app),
+      onBack: () => this.ctx?.nav.pop(),   // this.app has no nav; the stack's context (from update) does
+    });
+  }
+
+  exit() {
+    this.overlay?.hide();
+  }
+
+  hitRegions() {
+    return this.overlay && !this.overlay.focused ? [TOUCH_START] : [];
+  }
+
+  tap(id, app) {
+    if (id === 'start') this.start(app);
+  }
 
   // Adds one typed character, following PilotName: only allowed characters, up to maxLength.
   type(ch) {
@@ -45,9 +77,12 @@ class NameEntryScreen {
     this.time += dt;
     this.flash = Math.max(0, this.flash - dt);
     app.backdrop?.update(dt);
+    this.ctx = app;
 
     for (const ch of actions.typed) this.type(ch);
     if (actions.backspace) this.deleteChar();
+    // Hardware keys reach the screen while the input has no focus: mirror the name into it.
+    if (this.overlay && !this.overlay.focused) this.overlay.setValue(this.name);
 
     if (actions.back) {
       app.nav.pop();
@@ -60,10 +95,11 @@ class NameEntryScreen {
     const pilot = this.name.trim();
     if (pilot.length === 0) {
       this.flash = FLASH_SECONDS;   // empty or only spaces: red flash, stay here
-      return;
+      return false;
     }
     app.settings?.setLastPilot(pilot);
     app.startGame?.(pilot);
+    return true;
   }
 
   draw(ctx, ui) {
@@ -72,6 +108,10 @@ class NameEntryScreen {
     const mono24 = ui.mono(24);
 
     ui.menuBackdrop(this.app.backdrop);
+    if (this.overlay) {
+      this.drawTouch(ui);
+      return;
+    }
     ui.panel(185, 185, 420, 200);
     ui.text('ENTER PILOT NAME', 395, 217, ui.display(20), ink, 'center');
     ui.rule(215, 575, 238, G.Ui.rgba(teal, 0.35));
@@ -92,7 +132,30 @@ class NameEntryScreen {
 
     ui.text(`${this.name.length} / ${G.PilotName.maxLength}`, 575, 310, mono12, dim, 'right');
     ui.text('LETTERS, DIGITS, SPACE', 215, 310, mono12, dim);
-    ui.text('ENTER  START        ESC  BACK', 395, 350, mono12, dim, 'center');
+    if (this.app.lastInput !== 'touch') ui.text('ENTER  START        ESC  BACK', 395, 350, mono12, dim, 'center');
+  }
+
+  // Touch state A (touch-design.md 5): the <input> draws the text. While it has focus (state B) the DOM bar
+  // is the UI, so the canvas shows only the dimmed backdrop.
+  drawTouch(ui) {
+    const { ink, dim, glow, teal, danger } = ui.colors;
+    if (this.overlay.focused) {
+      ui.fill(0, 0, 790, 570, 'rgba(0,0,0,0.35)');
+      return;
+    }
+    const mono12 = ui.mono(12);
+    const f = TOUCH_FIELD;
+    ui.panel(185, 175, 420, 230);
+    ui.text('ENTER PILOT NAME', 395, 207, ui.display(20), ink, 'center');
+    ui.rule(215, 575, 228, G.Ui.rgba(teal, 0.35));
+    ui.fill(f.x, f.y, f.w, f.h, G.Ui.SPEC.panelField);
+    ui.border(f.x, f.y, f.w, f.h, this.flash > 0 ? danger : G.Ui.rgba(glow, 0.86));
+    ui.text('TAP TO EDIT', f.x + f.w - 12, f.y + f.h / 2, mono12, dim, 'right');
+    ui.text(`${this.name.length} / ${G.PilotName.maxLength}`, 575, 304, mono12, dim, 'right');
+    ui.text('LETTERS, DIGITS, SPACE', 215, 304, mono12, dim);
+    const s = TOUCH_START;
+    ui.button('START', { x: s.x, y: s.y, w: s.w, h: s.h }, true, ui.display(20));
+    // BACK in state A is the shared BACK chip (app.backRect, owned by the screens/ui.js work), not drawn here.
   }
 }
 

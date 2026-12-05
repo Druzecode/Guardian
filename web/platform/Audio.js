@@ -32,6 +32,7 @@ class GameAudio {
     this.music = null;          // { id, def, el, gain }
     this.musicWanted = false;   // ensureMusic() was asked before the unlock; start it on unlock
     this.paused = false;
+    this.muted = false;
 
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     this.ctx = AC ? silent(() => new AC()) ?? null : null;   // starts 'suspended' until a gesture
@@ -101,7 +102,7 @@ class GameAudio {
   // Plays one effect (AudioPlayer.Play). volume: per-event multiplier; pitchJitter: +-fraction of playback rate.
   play(id, volume = 1, pitchJitter = 0) {
     const fx = this.effects.get(id);
-    if (!fx || fx.mode === 'loading') return;
+    if (!fx || fx.mode === 'loading' || this.muted) return;
     fx.voices = fx.voices.filter((v) => !v.done);
     if (fx.voices.length >= (fx.def.maxVoices ?? 4)) return;
     const vol = clamp01((volume ?? 1) * (fx.def.volume ?? 1));
@@ -153,10 +154,21 @@ class GameAudio {
     this.applyMusicVolume();
   }
 
+  // SOUND off (touch-design §4, §7): silences effects and music. The music keeps its place and comes back on unmute.
+  setMuted(muted) {
+    this.muted = !!muted;
+    this.applyMusicVolume();
+  }
+
+  // True once a user gesture has let audio play (the title's SOUND chip draws muted until then).
+  get unlocked() {
+    return this.ctx ? this.ctx.state === 'running' : this.musicWanted && this.music !== null && !this.music.el.paused;
+  }
+
   applyMusicVolume() {
     const m = this.music;
     if (!m) return;
-    const v = clamp01((m.def.volume ?? 1) * (this.paused ? (m.def.duckOnPause ?? 1) : 1));
+    const v = this.muted ? 0 : clamp01((m.def.volume ?? 1) * (this.paused ? (m.def.duckOnPause ?? 1) : 1));
     silent(() => {
       if (m.gain) m.gain.gain.value = v;
       else m.el.volume = v;

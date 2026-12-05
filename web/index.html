@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Guardian</title>
   <style>
     @font-face {
@@ -17,7 +17,13 @@
       font-weight: 400;
       font-display: swap;
     }
-    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    /* Full-window, fixed page: no scrolling, no zoom gestures, no text selection or long-press callouts (touch-design §2). */
+    html, body {
+      margin: 0; height: 100%; background: #000; overflow: hidden;
+      position: fixed; inset: 0; overscroll-behavior: none;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    }
     canvas { display: block; touch-action: none; }
   </style>
 </head>
@@ -51,7 +57,11 @@
   <script src="src/screens/AboutScreen.js"></script>
   <script src="src/screens/PauseScreen.js"></script>
   <script src="src/screens/GameOverScreen.js"></script>
+  <script src="src/screens/SettingsScreen.js"></script>
+  <script src="src/screens/ControlsOverlayScreen.js"></script>
+  <script src="src/layout.js"></script>
   <script src="src/touch.js"></script>
+  <script src="src/nameInput.js"></script>
   <script src="src/gameplay.js"></script>
   <script src="src/main.js"></script>
 </body>

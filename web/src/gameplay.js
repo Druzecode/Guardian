@@ -31,6 +31,9 @@ class GameplayScreen {
 
   get isOverlay() { return false; }
 
+  // Touch controls are drawn dimmed while the sim ignores them: the resume grace and the respawn delay.
+  get controlsDisabled() { return this.grace > 0 || !this.sim.ship.isAlive; }
+
   // PauseScreen onResume: the sim waits 500 ms after resuming, as the original did.
   startResumeGrace() {
     this.grace = RESUME_GRACE_MS;
@@ -87,7 +90,6 @@ class GameplayScreen {
 
   draw(ctx, ui) {
     this.deps.renderer.drawGameplay(this.sim, this.deps.effects, this.pilot, { time: this.time });
-    this.deps.touch?.draw(ctx, ui, this.deps.input.held());   // touch buttons over the field and HUD, under the overlays
   }
 }
 
