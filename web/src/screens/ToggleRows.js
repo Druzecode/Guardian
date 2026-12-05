@@ -52,15 +52,20 @@ const TR = {
   },
 
   // One row at (x, y), w x h: name on the left, value on the right. The selected or pressed row takes the highlight.
-  // opts.outlined: unselected rows get the framed background too (SETTINGS and touch). opts.font: the name's font.
-  drawRow(ui, x, y, w, h, [name, value, on], active, { outlined = true, font = ui.display(14) } = {}) {
+  // opts.outlined: unselected rows get the framed background too (SETTINGS and touch). opts.labelPx: the label's size.
+  // The label shrinks by 2 px (down to 4 px smaller) if the label and value would not keep 16 px between them.
+  drawRow(ui, x, y, w, h, [name, value, on], active, { outlined = true, labelPx = 14 } = {}) {
     const { ink, dim, glow, teal } = ui.colors;
     if (active || outlined) {
       ui.fill(x, y, w, h, active ? G.Ui.rgba(teal, 0.25) : 'rgba(6,10,26,0.6)');
       ui.border(x, y, w, h, active ? G.Ui.rgba(glow, 0.8) : G.Ui.rgba(teal, 0.43));
     }
-    ui.text(name, x + 16, y + h / 2, font, active ? ink : dim);
-    ui.text(value, x + w - 16, y + h / 2, ui.mono(14), on ? glow : dim, 'right');
+    const valueFont = ui.mono(14);
+    const room = w - 32 - 16;   // 16 px inside each edge, 16 px between label and value
+    let px = labelPx;
+    while (px > labelPx - 4 && ui.width(name, ui.display(px)) + ui.width(value, valueFont) > room) px -= 2;
+    ui.text(name, x + 16, y + h / 2, ui.display(px), active ? ink : dim);
+    ui.text(value, x + w - 16, y + h / 2, valueFont, on ? glow : dim, 'right');
   },
 };
 

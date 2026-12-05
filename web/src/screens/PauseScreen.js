@@ -8,7 +8,12 @@
 const G = (globalThis.Guardian ??= {});
 G.Screens = Object.assign(G.Screens ?? {}, {});
 
-const ROW_X = 275, ROW_W = 240, PANEL_TOP = 164, TITLE_Y = 206, FIRST_ROW_Y = 248;
+const CENTER_X = 395;
+const PLAYFIELD_MID_Y = 315;     // the playfield is y 60-570
+const PAD = 24, TITLE_H = 40, TITLE_GAP = 20, HINT_GAP = 12, HINT_H = 14;
+// Touch rows are big enough for thumbs; the keyboard rows are smaller. panelW = rowW + 2 * 24 on the keyboard.
+const TOUCH = Object.freeze({ rowW: 440, rowH: 48, gap: 8, panelW: 500 });
+const KEYBOARD = Object.freeze({ rowW: 360, rowH: 34, gap: 6, panelW: 408 });
 
 class PauseScreen {
   constructor(app, { onResume = () => {}, onQuit = () => {} } = {}) {
@@ -84,18 +89,29 @@ class PauseScreen {
 
   get touch() { return this.app.lastInput === 'touch'; }
 
-  // Row centres, top to bottom: 48 px rows on a 54 px pitch on touch (touch-design §4), 34 px rows on a 40 px pitch
-  // with the keyboard. Six rows (a touch device with fullscreen) still fit the 570 px canvas.
-  rowY(i) { return FIRST_ROW_Y + (this.touch ? 54 : 40) * i; }
+  get metrics() { return this.touch ? TOUCH : KEYBOARD; }
 
-  get rowH() { return this.touch ? 48 : 34; }
+  // The panel: padding, title, a gap, the rows, then (keyboard only) the hint. Centred on the playfield.
+  get panelH() {
+    const m = this.metrics, n = this.rows.length;
+    const rowsH = n * m.rowH + (n - 1) * m.gap;
+    const hint = this.touch ? 0 : HINT_GAP + HINT_H;
+    return PAD + TITLE_H + TITLE_GAP + rowsH + hint + PAD;
+  }
 
-  // The panel ends just below the last row (and the keyboard hint).
-  get panelBottom() { return this.rowY(this.rows.length - 1) + (this.touch ? 32 : 48); }
+  get panelTop() { return Math.round(PLAYFIELD_MID_Y - this.panelH / 2); }
+
+  get panelBottom() { return this.panelTop + this.panelH; }
+
+  // Centre y of row i.
+  rowY(i) {
+    const m = this.metrics;
+    return this.panelTop + PAD + TITLE_H + TITLE_GAP + i * (m.rowH + m.gap) + m.rowH / 2;
+  }
 
   hitRegions() {
-    const h = this.rowH;
-    return this.rows.map((id, i) => ({ id, x: ROW_X, y: this.rowY(i) - h / 2, w: ROW_W, h }));
+    const m = this.metrics;
+    return this.rows.map((id, i) => ({ id, x: CENTER_X - m.rowW / 2, y: this.rowY(i) - m.rowH / 2, w: m.rowW, h: m.rowH }));
   }
 
   tap(id, app) {
@@ -105,24 +121,27 @@ class PauseScreen {
 
   draw(ctx, ui) {
     const { ink, dim } = ui.colors;
-    const h = this.rowH;
+    const m = this.metrics;
     ui.fill(0, 0, G.GameConfig.screenWidth, G.GameConfig.screenHeight, 'rgba(0,0,0,0.5)');   // 50% over the frozen game
-    ui.panel(235, PANEL_TOP, 320, this.panelBottom - PANEL_TOP);
-    ui.text('PAUSED', 395, TITLE_Y, ui.display(32), ink, 'center');
+    ui.panel(CENTER_X - m.panelW / 2, this.panelTop, m.panelW, this.panelH);
+    ui.text('PAUSED', CENTER_X, this.panelTop + PAD + TITLE_H / 2, ui.display(32), ink, 'center');
     this.rows.forEach((id, i) => {
       const y = this.rowY(i);
       // A pressed row takes the selected style (touch-design §4).
       const active = this.selected === id || this.pressedRegion === id;
+      const x = CENTER_X - m.rowW / 2;
       if (id === 'resume' || id === 'quit') {
-        const row = this.touch ? { h: 48, outlined: true } : {};
-        ui.menuRow(this.label(id)[0], 395, y, ROW_W, active,
-          { ...row, nudge: this.selected === id ? G.Ui.nudgeOffset(this.nudge) : 0 });
+        ui.menuRow(this.label(id)[0], CENTER_X, y, m.rowW, active,
+          { h: m.rowH, outlined: this.touch, nudge: this.selected === id ? G.Ui.nudgeOffset(this.nudge) : 0 });
       } else {
-        G.ToggleRows.drawRow(ui, ROW_X, y - h / 2, ROW_W, h, this.label(id), active,
-          { outlined: this.touch, font: ui.display(18) });
+        G.ToggleRows.drawRow(ui, x, y - m.rowH / 2, m.rowW, m.rowH, this.label(id), active,
+          { outlined: this.touch, labelPx: 18 });
       }
     });
-    if (!this.touch) ui.text('P / ESC  RESUME', 395, this.rowY(this.rows.length - 1) + 30, ui.mono(12), dim, 'center');
+    if (!this.touch) {
+      const lastBottom = this.rowY(this.rows.length - 1) + m.rowH / 2;
+      ui.text('P / ESC  RESUME', CENTER_X, lastBottom + HINT_GAP + HINT_H / 2, ui.mono(12), dim, 'center');
+    }
   }
 }
 

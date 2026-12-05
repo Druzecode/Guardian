@@ -532,7 +532,7 @@ H.test('Pause_DownThenConfirmQuitsToTitleWithoutResuming', () => {
 H.test('Pause_TapOnTheQuitRowQuits', () => {
   let quit = 0;
   const { stack } = pauseSetup({ onQuit: () => { quit++; } });
-  H.eq(stack.tap(395, 368), true);   // fourth row, keyboard layout
+  H.eq(stack.tap(395, 392), true);   // fourth row, keyboard layout (four rows: panel 171-459)
   H.eq([stack.size, quit], [1, 1]);
 });
 
@@ -586,18 +586,45 @@ H.test('Pause_TapOnReduceRowFlipsIt', () => {
   H.eq([stack.size, app.settings.reduceEffects], [3, true]);
 });
 
-// Every row sits inside the panel, and the panel inside the 570 px canvas, in both layouts.
+// Every row sits inside the panel, and the panel inside the playfield (y 60-570), in both layouts. Touch: 440 px rows,
+// 48 px tall, 8 px apart, a 500 px panel, 24 px padding top and bottom. The panel is centred on the playfield.
 H.test('Pause_AllRowsFitThePanel', () => {
   for (const touch of [true, false]) {
     const app = makeApp({ touchDevice: true, fullscreen: { supported: true, active: false, toggle() {} } });
     app.lastInput = touch ? 'touch' : 'keyboard';
     const pause = new (S().PauseScreen)(app);
-    const bottom = pause.panelBottom;
-    H.eq(bottom <= 570, true, 'panel inside the canvas');
+    const top = pause.panelTop, bottom = pause.panelBottom;
+    H.eq(top >= 60 && bottom <= 570, true, `${touch ? 'touch' : 'keyboard'} panel inside the playfield`);
+    H.eq(Math.abs((top + bottom) / 2 - 315) <= 1, true, 'panel centred on the playfield');
     for (const r of pause.hitRegions()) {
-      H.eq(r.y >= 170 && r.y + r.h <= bottom, true, `${r.id} inside the panel`);
+      H.eq(r.y >= top + 24 && r.y + r.h <= bottom - 24, true, `${r.id} inside the padding`);
     }
   }
+  const touch = makeApp({ touchDevice: true, fullscreen: { supported: true, active: false, toggle() {} } });
+  touch.lastInput = 'touch';
+  const pause = new (S().PauseScreen)(touch);
+  H.eq(pause.panelBottom - pause.panelTop, 436, 'six touch rows: 436 px panel');
+  H.eq(pause.hitRegions().every((r) => r.w === 440 && r.h === 48), true, '440 x 48 rows');
+  H.eq(pause.hitRegions().map((r) => r.y), [181, 237, 293, 349, 405, 461], 'row tops');
+});
+
+// The toggle label shrinks rather than running into its value (ToggleRows.drawRow). The double's text width scales
+// with the font size (0.6 em per character), so the 18 px label is too wide for a 200 px row and drops to 14 px.
+H.test('Toggle_LabelShrinksSoItDoesNotTouchTheValue', () => {
+  const ctx = fakeCtx();
+  const sizeOf = () => parseInt(ctx.font.match(/(\d+)px/)?.[1] ?? '10', 10);
+  ctx.measureText = (s) => ({ width: String(s).length * sizeOf() * 0.6 });
+  ctx.fillText = (s, x, y) => { ctx.calls.push(['fillText', String(s), x, y, ctx.font]); };
+  G.ToggleRows.drawRow(new G.Ui(ctx), 0, 0, 200, 48, ['REDUCE EFFECTS', 'OFF', false], false, { labelPx: 18 });
+  const label = ctx.calls.find((c) => c[0] === 'fillText' && c[1] === 'REDUCE EFFECTS');
+  H.eq(label !== undefined && label[4].includes('14px'), true, 'label drawn at 14 px');
+  // A wide enough row keeps the full size.
+  const wide = fakeCtx();
+  wide.measureText = (s) => ({ width: String(s).length * 10 });
+  wide.fillText = (s, x, y) => { wide.calls.push(['fillText', String(s), x, y, wide.font]); };
+  G.ToggleRows.drawRow(new G.Ui(wide), 0, 0, 440, 48, ['REDUCE EFFECTS', 'OFF', false], false, { labelPx: 18 });
+  const full = wide.calls.find((c) => c[0] === 'fillText' && c[1] === 'REDUCE EFFECTS');
+  H.eq(full[4].includes('18px'), true, 'label keeps 18 px when it fits');
 });
 
 H.test('Pause_SoundRowMatchesSettingsLabel', () => {
@@ -1007,7 +1034,7 @@ H.test('Touch_PauseRowsAre48Tall', () => {
   const touch = new (S().PauseScreen)(touchApp({ touchDevice: true }), {});   // adds BUTTON SIDE
   H.eq(touch.hitRegions().map((r) => r.h), [48, 48, 48, 48, 48]);
   const keys = new (S().PauseScreen)(makeApp(), {});
-  H.eq(keys.hitRegions().map((r) => [r.y, r.h]), [[231, 34], [271, 34], [311, 34], [351, 34]]);
+  H.eq(keys.hitRegions().map((r) => [r.y, r.h]), [[255, 34], [295, 34], [335, 34], [375, 34]]);
 });
 
 H.test('Touch_GameOverButtonsGrowTo48', () => {
