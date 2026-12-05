@@ -524,7 +524,7 @@ H.test('Pause_ConfirmOnResumeResumes', () => {
 H.test('Pause_DownThenConfirmQuitsToTitleWithoutResuming', () => {
   let quit = 0, resumed = 0;
   const { stack } = pauseSetup({ onResume: () => { resumed++; }, onQuit: () => { quit++; } });
-  stack.update(0, acts({ down: true }));
+  for (let i = 0; i < 3; i++) stack.update(0, acts({ down: true }));   // RESUME, REDUCE, SOUND, QUIT TO MENU
   stack.update(0, acts({ confirm: true }));
   H.eq([stack.size, quit, resumed], [1, 1, 0]);
 });
@@ -532,8 +532,112 @@ H.test('Pause_DownThenConfirmQuitsToTitleWithoutResuming', () => {
 H.test('Pause_TapOnTheQuitRowQuits', () => {
   let quit = 0;
   const { stack } = pauseSetup({ onQuit: () => { quit++; } });
-  H.eq(stack.tap(395, 332), true);
+  H.eq(stack.tap(395, 368), true);   // fourth row, keyboard layout
   H.eq([stack.size, quit], [1, 1]);
+});
+
+// Pause rows: RESUME, SOUND, FULLSCREEN (only where supported), QUIT TO MENU. SOUND and FULLSCREEN share their
+// labels and side effects with SETTINGS (ToggleRows.js) and keep the pause open.
+H.test('Pause_RowsShowTouchAndFullscreenOnlyWhereSupported', () => {
+  H.eq(new (S().PauseScreen)(makeApp()).rows, ['resume', 'reduce', 'sound', 'quit']);
+  const fs = { supported: true, active: false, toggle() {} };
+  H.eq(new (S().PauseScreen)(makeApp({ fullscreen: fs })).rows, ['resume', 'reduce', 'sound', 'fullscreen', 'quit']);
+  const touch = makeApp({ touchDevice: true, fullscreen: fs });
+  touch.lastInput = 'touch';
+  H.eq(new (S().PauseScreen)(touch).rows, ['resume', 'swap', 'reduce', 'sound', 'fullscreen', 'quit']);
+});
+
+// The middle rows are SETTINGS' rows, in SETTINGS' order.
+H.test('Pause_SettingsRowsMatchSettings', () => {
+  const app = makeApp({ touchDevice: true, fullscreen: { supported: true, active: false, toggle() {} } });
+  const pause = new (S().PauseScreen)(app);
+  const settings = new (S().SettingsScreen)(app);
+  H.eq(pause.rows.slice(1, -1), settings.rows);
+  for (const id of settings.rows) H.eq(pause.label(id), settings.label(id));
+});
+
+H.test('Pause_ButtonSideAppliesAtOnceAndStaysPaused', () => {
+  const applied = [];
+  const app = makeApp({ touchDevice: true, applyLayout: () => applied.push('layout') });
+  app.lastInput = 'touch';
+  const stack = stackWith(app, probe('title'), probe('game'), new (S().PauseScreen)(app, {}));
+  stack.update(0, acts({ down: true }));   // BUTTON SIDE
+  stack.update(0, acts({ confirm: true }));
+  H.eq([stack.size, app.settings.touchSwap, applied], [3, true, ['layout']]);
+  H.eq(G.Settings.load(new G.KeyValueStore(app.fake)).touchSwap, true);
+});
+
+H.test('Pause_ReduceEffectsAppliesAtOnceAndStaysPaused', () => {
+  const applied = [];
+  const app = makeApp({ applyReduceEffects: () => applied.push('reduce') });
+  const stack = stackWith(app, probe('title'), probe('game'), new (S().PauseScreen)(app, {}));
+  stack.update(0, acts({ down: true }));   // REDUCE EFFECTS
+  stack.update(0, acts({ right: true }));
+  H.eq([stack.size, app.settings.reduceEffects, applied], [3, true, ['reduce']]);
+  H.eq(G.Settings.load(new G.KeyValueStore(app.fake)).reduceEffects, true);
+});
+
+H.test('Pause_TapOnReduceRowFlipsIt', () => {
+  const app = makeApp({ applyReduceEffects: () => {} });
+  const pause = new (S().PauseScreen)(app, {});
+  const stack = stackWith(app, probe('title'), probe('game'), pause);
+  const r = pause.hitRegions().find((x) => x.id === 'reduce');
+  stack.tap(r.x + 5, r.y + 5);
+  H.eq([stack.size, app.settings.reduceEffects], [3, true]);
+});
+
+// Every row sits inside the panel, and the panel inside the 570 px canvas, in both layouts.
+H.test('Pause_AllRowsFitThePanel', () => {
+  for (const touch of [true, false]) {
+    const app = makeApp({ touchDevice: true, fullscreen: { supported: true, active: false, toggle() {} } });
+    app.lastInput = touch ? 'touch' : 'keyboard';
+    const pause = new (S().PauseScreen)(app);
+    const bottom = pause.panelBottom;
+    H.eq(bottom <= 570, true, 'panel inside the canvas');
+    for (const r of pause.hitRegions()) {
+      H.eq(r.y >= 170 && r.y + r.h <= bottom, true, `${r.id} inside the panel`);
+    }
+  }
+});
+
+H.test('Pause_SoundRowMatchesSettingsLabel', () => {
+  const app = makeApp();
+  H.eq(new (S().PauseScreen)(app).label('sound'), new (S().SettingsScreen)(app).label('sound'));
+});
+
+H.test('Pause_ConfirmOnSoundTogglesMuteAndStaysPaused', () => {
+  const applied = [];
+  const app = makeApp({ applyAudio: () => applied.push('audio') });
+  const pause = new (S().PauseScreen)(app, {});
+  const stack = stackWith(app, probe('title'), probe('game'), pause);
+  stack.update(0, acts({ down: true }));   // REDUCE EFFECTS
+  stack.update(0, acts({ down: true }));   // SOUND
+  stack.update(0, acts({ confirm: true }));
+  H.eq([stack.size, app.settings.muted, applied], [3, true, ['audio']]);
+  H.eq(G.Settings.load(new G.KeyValueStore(app.fake)).muted, true);
+  stack.update(0, acts({ right: true }));   // Left/Right flip it too
+  H.eq([stack.size, app.settings.muted], [3, false]);
+});
+
+H.test('Pause_TapOnSoundRowTogglesMuteAndStaysPaused', () => {
+  const app = makeApp({ applyAudio: () => {} });
+  app.lastInput = 'touch';   // the pause rows are 48 px on touch
+  const pause = new (S().PauseScreen)(app, {});
+  const stack = stackWith(app, probe('title'), probe('game'), pause);
+  const r = pause.hitRegions().find((x) => x.id === 'sound');
+  H.eq(r.h, 48);
+  stack.tap(r.x + 5, r.y + 5);
+  H.eq([stack.size, app.settings.muted], [3, true]);
+});
+
+H.test('Pause_FullscreenRowCallsToggle', () => {
+  let toggles = 0;
+  const app = makeApp({ fullscreen: { supported: true, active: false, toggle() { toggles++; } } });
+  const pause = new (S().PauseScreen)(app, {});
+  const stack = stackWith(app, probe('title'), probe('game'), pause);
+  for (let i = 0; i < 3; i++) stack.update(0, acts({ down: true }));   // FULLSCREEN
+  stack.update(0, acts({ confirm: true }));
+  H.eq([stack.size, toggles], [3, 1]);
 });
 
 H.test('Pause_DrawsOverTheGameWithoutReplacingIt', () => {
@@ -900,10 +1004,10 @@ H.test('Touch_BackChipPopsOrUsesTheScreensOwnBack', () => {
 });
 
 H.test('Touch_PauseRowsAre48Tall', () => {
-  const touch = new (S().PauseScreen)(touchApp(), {});
-  H.eq(touch.hitRegions().map((r) => r.h), [48, 48]);
+  const touch = new (S().PauseScreen)(touchApp({ touchDevice: true }), {});   // adds BUTTON SIDE
+  H.eq(touch.hitRegions().map((r) => r.h), [48, 48, 48, 48, 48]);
   const keys = new (S().PauseScreen)(makeApp(), {});
-  H.eq(keys.hitRegions().map((r) => [r.y, r.h]), [[275, 34], [315, 34]]);
+  H.eq(keys.hitRegions().map((r) => [r.y, r.h]), [[231, 34], [271, 34], [311, 34], [351, 34]]);
 });
 
 H.test('Touch_GameOverButtonsGrowTo48', () => {

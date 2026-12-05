@@ -19,6 +19,7 @@ const MIN_FONT_PX = 16;        // iOS zooms the page when a smaller input gets f
 const FIELD_FONT = 24;         // logical px, Mono 24 (ui-spec 3)
 const FIELD_PAD = 14;          // logical px, text inset in the field
 const FLASH_MS = 150;          // red border after an empty Go (ui-spec 3)
+const CLICK_AFTER_TOUCH_MS = 800;   // a click this soon after a touch pointerup on the same button is that tap's echo
 
 // --- Pure helpers -----------------------------------------------------------------------------------------
 
@@ -170,13 +171,24 @@ class NameInput {
     on(input, 'focus', () => this.enterCompact());
     on(input, 'blur', () => this.leaveCompact());
 
-    // Bar buttons: keep focus on pointerdown (no blur + re-layout under the finger), act on click.
-    for (const b of [this.backBtn, this.startBtn]) {
+    // Bar buttons act on the finger's pointerup, not on click. On Android Chrome a tap on a button blurs the input
+    // before the click (preventDefault on pointerdown doesn't stop it): the keyboard closes, leaveCompact() hides the
+    // bar, and the click lands on the canvas, so the first START tap did nothing. pointerup comes before that blur,
+    // while the bar is still there. The click is still handled for mouse and keyboard (Enter/Space on the button),
+    // but not again right after a touch pointerup.
+    const press = (b, fn) => {
+      let touchedAt = -Infinity;
       on(b, 'pointerdown', (e) => e.preventDefault());
       on(b, 'mousedown', (e) => e.preventDefault());
-    }
-    on(this.startBtn, 'click', () => this.submit());
-    on(this.backBtn, 'click', () => this.opts?.onBack?.());
+      on(b, 'pointerup', (e) => {
+        if (e.pointerType === 'mouse') return;
+        touchedAt = Date.now();
+        fn();
+      });
+      on(b, 'click', () => { if (Date.now() - touchedAt > CLICK_AFTER_TOUCH_MS) fn(); });
+    };
+    press(this.startBtn, () => this.submit());
+    press(this.backBtn, () => this.opts?.onBack?.());
 
     const vv = win.visualViewport;
     const place = () => this.placeBar();
