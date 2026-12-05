@@ -125,6 +125,34 @@ H.test('NameInput_Dom_FocusDoesNotMoveTheInput', () => {
   H.eq(events, ['open', 'closed']);
 });
 
+H.test('NameInput_Dom_OneTouchOnBarStartSubmits', () => {
+  // Regression (Android Chrome): START acted on click, which comes after the tap has blurred the input and the bar
+  // has gone, so the first press did nothing. It now acts on the touch pointerup, once; the click echo is ignored.
+  const { ni } = overlay();
+  const submitted = [], backs = [];
+  ni.opts.onSubmit = (v) => { submitted.push(v); return true; };
+  ni.opts.onBack = () => backs.push(1);
+  ni.input.dispatch('focus');
+  ni.startBtn.dispatch('pointerdown', { pointerType: 'touch', preventDefault() {} });
+  ni.startBtn.dispatch('pointerup', { pointerType: 'touch' });
+  H.eq(submitted, ['NOVA'], 'submitted on the lift, while the bar is still up');
+  ni.startBtn.dispatch('click', {});
+  H.eq(submitted.length, 1, 'the click echo does not submit twice');
+  ni.backBtn.dispatch('pointerup', { pointerType: 'touch' });
+  ni.backBtn.dispatch('click', {});
+  H.eq(backs.length, 1);
+});
+
+H.test('NameInput_Dom_MouseClickOnBarStartStillSubmits', () => {
+  const { ni } = overlay();
+  const submitted = [];
+  ni.opts.onSubmit = (v) => { submitted.push(v); return true; };
+  ni.startBtn.dispatch('pointerup', { pointerType: 'mouse' });
+  H.eq(submitted.length, 0, 'mouse waits for the click');
+  ni.startBtn.dispatch('click', {});
+  H.eq(submitted.length, 1);
+});
+
 H.test('NameInput_Dom_PasteIsFiltered', () => {
   const { ni } = overlay();
   const changes = [];

@@ -5,7 +5,8 @@
 //   REDUCE EFFECTS  ON / OFF                              always
 //   SOUND           ON / OFF                              always (Settings.muted)
 //   FULLSCREEN      ON / OFF                              only where the browser supports it (app.fullscreen)
-// Keyboard: Up/Down select, Enter or Left/Right toggles, Esc back. Touch: a row toggles on lift; BACK chip.
+// SOUND and FULLSCREEN are shared with the pause menu (ToggleRows.js). Keyboard: Up/Down select, Enter or Left/Right
+// toggles, Esc back. Touch: a row toggles on lift; BACK chip.
 // The app supplies the side effects: applyReduceEffects(), applyAudio(), applyLayout(), fullscreen { supported,
 // active, toggle() }. All optional, so the screen also works in tests with a bare app.
 const G = (globalThis.Guardian ??= {});
@@ -26,37 +27,15 @@ class SettingsScreen {
 
   // The rows shown on this device, in order.
   get rows() {
-    const out = [];
-    if (this.app.touchDevice) out.push('swap');
-    out.push('reduce', 'sound');
-    if (this.app.fullscreen?.supported) out.push('fullscreen');
-    return out;
-  }
-
-  // The value shown and toggled: the stored choice, else the effective value (the system's motion preference).
-  get reduceEffects() {
-    return this.app.settings?.reduceEffects ?? this.app.reduceEffects === true;
+    return G.ToggleRows.rows(this.app);
   }
 
   label(id) {
-    const s = this.app.settings ?? {};
-    switch (id) {
-      case 'swap': return ['BUTTON SIDE', s.touchSwap ? 'SWAPPED' : 'NORMAL', !!s.touchSwap];
-      case 'reduce': return ['REDUCE EFFECTS', this.reduceEffects ? 'ON' : 'OFF', this.reduceEffects];
-      case 'sound': return ['SOUND', s.muted ? 'OFF' : 'ON', !s.muted];
-      case 'fullscreen': { const on = !!this.app.fullscreen?.active; return ['FULLSCREEN', on ? 'ON' : 'OFF', on]; }
-      default: return [id, '', false];
-    }
+    return G.ToggleRows.label(this.app, id);
   }
 
   toggle(id) {
-    const app = this.app, s = app.settings;
-    switch (id) {
-      case 'swap': s?.setFlag?.('touchSwap', !s.touchSwap); app.applyLayout?.(); break;
-      case 'reduce': s?.setReduceEffects?.(!this.reduceEffects); app.applyReduceEffects?.(); break;
-      case 'sound': s?.setFlag?.('muted', !s.muted); app.applyAudio?.(); break;
-      case 'fullscreen': app.fullscreen?.toggle?.(); break;
-    }
+    G.ToggleRows.toggle(this.app, id);
   }
 
   update(dtMs, actions, app) {
@@ -86,8 +65,8 @@ class SettingsScreen {
   }
 
   draw(ctx, ui) {
-    const { ink, dim, glow, teal } = ui.colors;
-    const mono12 = ui.mono(12), mono14 = ui.mono(14);
+    const { ink, dim, teal } = ui.colors;
+    const mono12 = ui.mono(12);
     const touch = this.app.lastInput === 'touch';
     const rows = this.rows;
     const panelH = this.panelH, top = this.panelTop;
@@ -100,11 +79,7 @@ class SettingsScreen {
     rows.forEach((id, i) => {
       const y = this.rowTop(i);
       const active = i === this.selected || id === this.pressedRegion;
-      const [name, value, on] = this.label(id);
-      ui.fill(ROW_X, y, ROW_W, ROW_H, active ? G.Ui.rgba(teal, 0.25) : 'rgba(6,10,26,0.6)');
-      ui.border(ROW_X, y, ROW_W, ROW_H, active ? G.Ui.rgba(glow, 0.8) : G.Ui.rgba(teal, 0.43));
-      ui.text(name, ROW_X + 16, y + ROW_H / 2, ui.display(14), active ? ink : dim);
-      ui.text(value, ROW_X + ROW_W - 16, y + ROW_H / 2, mono14, on ? glow : dim, 'right');
+      G.ToggleRows.drawRow(ui, ROW_X, y, ROW_W, ROW_H, this.label(id), active);
     });
     if (!touch) ui.text('UP / DOWN  SELECT    ENTER  TOGGLE    ESC  BACK', 395, top + panelH - 20, mono12, dim, 'center');
   }
