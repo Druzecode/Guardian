@@ -86,13 +86,22 @@ function fakeDom() {
 function overlay() {
   const { doc, win } = fakeDom();
   const events = [];
+  // Manual timers: run() fires everything pending.
+  const pending = new Map();
+  let next = 1;
+  const timers = {
+    set: (fn, ms) => { pending.set(next, { fn, ms }); return next++; },
+    clear: (id) => pending.delete(id),
+    run: () => { const all = [...pending.values()]; pending.clear(); all.forEach((t) => t.fn()); },
+    pending,
+  };
   const ni = new NI({
-    doc, win,
+    doc, win, timers,
     getCanvasRect: () => ({ left: 152, top: 0, width: 540, height: 390 }),
     onKeyboardOpen: () => events.push('open'), onKeyboardClosed: () => events.push('closed'),
   });
   ni.show({ value: 'NOVA', fieldRect: { x: 215, y: 242, w: 360, h: 48 } });
-  return { ni, events };
+  return { ni, events, timers };
 }
 
 H.test('NameInput_Dom_StateAIsAVisibleTappableInputOverTheField', () => {
@@ -151,6 +160,20 @@ H.test('NameInput_Dom_MouseClickOnBarStartStillSubmits', () => {
   H.eq(submitted.length, 0, 'mouse waits for the click');
   ni.startBtn.dispatch('click', {});
   H.eq(submitted.length, 1);
+});
+
+H.test('NameInput_Dom_TheOpeningTapCannotReachTheInput', () => {
+  // Regression: the menu tap that opens name entry had its follow-up mousedown/click land on the new input and
+  // focus it (seen in phone emulation). The input ignores pointers until that gesture is over.
+  const { ni, timers } = overlay();
+  H.eq(ni.input.style.pointerEvents, 'none', 'right after show()');
+  H.eq([...timers.pending.values()].map((t) => t.ms), [400]);
+  timers.run();
+  H.eq(ni.input.style.pointerEvents, '', 'tappable once the opening gesture is over');
+  ni.show({ value: 'ACE', fieldRect: { x: 215, y: 242, w: 360, h: 48 } });
+  H.eq(ni.input.style.pointerEvents, 'none', 'again on every show');
+  ni.hide();
+  H.eq(timers.pending.size, 0, 'hide cancels the timer');
 });
 
 H.test('NameInput_Dom_PasteIsFiltered', () => {

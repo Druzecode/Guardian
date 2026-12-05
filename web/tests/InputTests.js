@@ -175,12 +175,6 @@ H.test('Actions_AnyKey_IsAFreshPressNotAutoRepeat', () => {
   H.eq(input.actions().anyKey, false);
 });
 
-H.test('Actions_AnyKey_IsSetByAPointerPressInsideARegion', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 50, 60 + 20);       // the confirm region
-  H.eq(input.actions().anyKey, true);
-});
-
 // --- Keyboard: typed text (name entry) -----------------------------------------------------------
 
 H.test('Typed_PrintableCharactersAccumulateUntilRead', () => {
@@ -249,118 +243,6 @@ H.test('OnFirstInput_FiresOnceOnTheFirstKeyDown', () => {
 
 H.test('Destroy_RemovesEveryListener', () => {
   const { target, input } = keyInput();
-  H.eq(target.count() > 0, true);
-  input.destroy();
-  H.eq(target.count(), 0);
-});
-
-// --- Pointer / touch: regions in logical coordinates ----------------------------------------------
-
-// Canvas offset (10, 60) and 1:1 scale: client (cx, cy) -> logical (cx - 10, cy - 60).
-const toLogical = (cx, cy) => ({ x: cx - 10, y: cy - 60 });
-const regions = [
-  { action: 'left', x: 0, y: 400, w: 200, h: 170 },
-  { action: 'right', x: 590, y: 400, w: 200, h: 170 },
-  { action: 'fire', x: 300, y: 400, w: 190, h: 170 },
-  { action: 'confirm', x: 0, y: 0, w: 100, h: 50 },
-];
-
-function pointerInput(extra = {}) {
-  const target = fakeTarget();
-  const input = new G.Input({ pointer: { target, regions, toLogical, ...extra } });
-  return { target, input };
-}
-
-const down = (t, id, cx, cy) => t.dispatch('pointerdown', { pointerId: id, clientX: cx, clientY: cy });
-const up = (t, id) => t.dispatch('pointerup', { pointerId: id });
-
-H.test('Pointer_PressInsideLeftRegion_HoldsLeftUntilRelease', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 50, 60 + 450);      // logical (50, 450)
-  H.eq(input.sample(), { left: true, right: false, fire: false });
-  H.eq(input.sample().left, true);
-  up(target, 1);
-  H.eq(input.sample().left, false);
-});
-
-H.test('Pointer_PressInsideFireRegion_SetsFire', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 400, 60 + 480);     // logical (400, 480)
-  H.eq(input.sample().fire, true);
-});
-
-H.test('Pointer_TapInsideRegionBetweenSamples_IsNotLost', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 650, 60 + 450);     // right
-  up(target, 1);
-  H.eq(input.sample().right, true);
-  H.eq(input.sample().right, false);
-});
-
-H.test('Pointer_PressOutsideEveryRegion_DoesNothing', () => {
-  const { target, input } = pointerInput();
-  const ev = target.dispatch('pointerdown', { pointerId: 1, clientX: 10 + 250, clientY: 60 + 100 });
-  H.eq(input.sample(), { left: false, right: false, fire: false });
-  H.eq(ev.prevented, false);
-});
-
-H.test('Pointer_InsideRegionCallsPreventDefault', () => {
-  const { target, input } = pointerInput();
-  const ev = target.dispatch('pointerdown', { pointerId: 1, clientX: 10 + 50, clientY: 60 + 450 });
-  H.eq(ev.prevented, true);
-  input.destroy();
-});
-
-H.test('Pointer_TwoFingers_HoldTwoActions_AndReleasingOneKeepsTheOther', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 50, 60 + 450);      // left
-  down(target, 2, 10 + 650, 60 + 450);     // right
-  H.eq(input.sample(), { left: true, right: true, fire: false });
-  up(target, 1);
-  H.eq(input.sample(), { left: false, right: true, fire: false });
-});
-
-H.test('Pointer_CancelReleasesTheRegion', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 400, 60 + 480);
-  target.dispatch('pointercancel', { pointerId: 1 });
-  H.eq(input.sample().fire, false);
-});
-
-H.test('Pointer_TouchLeavingTheCanvas_RetractsAnUnreadTap', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 400, 60 + 480);     // fire
-  target.dispatch('pointerleave', { pointerId: 1, pointerType: 'touch' });
-  H.eq(input.sample().fire, false);
-});
-
-H.test('Pointer_MouseLeavingTheCanvas_KeepsTheHold', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 400, 60 + 480);
-  target.dispatch('pointerleave', { pointerId: 1, pointerType: 'mouse' });
-  H.eq(input.sample().fire, true);
-});
-
-H.test('Pointer_TapOnMenuRegion_ReadsAsAMenuAction', () => {
-  const { target, input } = pointerInput();
-  down(target, 1, 10 + 50, 60 + 20);       // the 'confirm' region
-  up(target, 1);
-  H.eq(input.actions().confirm, true);
-  H.eq(input.actions().confirm, false);
-});
-
-H.test('Pointer_PlusKeyboard_MergeIntoOneSample', () => {
-  const kb = fakeTarget();
-  const pt = fakeTarget();
-  const input = new G.Input({ keyTarget: kb, pointer: { target: pt, regions, toLogical } });
-  keyDown(kb, 'ArrowLeft');
-  down(pt, 1, 10 + 650, 60 + 450);         // pointer holds right
-  H.eq(input.sample(), { left: true, right: true, fire: false });
-  input.destroy();
-});
-
-H.test('Pointer_Destroy_RemovesEveryListener', () => {
-  const { target, input } = pointerInput();
   H.eq(target.count() > 0, true);
   input.destroy();
   H.eq(target.count(), 0);

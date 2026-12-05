@@ -75,6 +75,8 @@ addEventListener('keydown', (e) => {
 });
 
 // Audio unlock: iOS counts the END of a gesture (touchend / click) as the activation, so unlock there too.
+// These stay for the whole page on purpose: iOS can re-suspend the AudioContext after a call or backgrounding, and
+// unlock() then has to run again on the next gesture. Once running, unlock() is a cheap no-op.
 canvas.addEventListener('pointerup', () => audio.unlock());
 addEventListener('touchend', () => audio.unlock(), { passive: true });
 addEventListener('click', () => audio.unlock());
@@ -106,7 +108,8 @@ function applyReduceEffects() {
   effects.reduceEffects = reduce;
   app.reduceEffects = reduce;
 }
-motionQuery?.addEventListener?.('change', applyReduceEffects);   // follows the system while no setting is saved
+// Follows the system while no setting is saved. Lives as long as the page, so it is never removed.
+motionQuery?.addEventListener?.('change', applyReduceEffects);
 let renderer = null;
 let ui = null;
 let stack = null;

@@ -19,6 +19,7 @@ const MIN_FONT_PX = 16;        // iOS zooms the page when a smaller input gets f
 const FIELD_FONT = 24;         // logical px, Mono 24 (ui-spec 3)
 const FIELD_PAD = 14;          // logical px, text inset in the field
 const FLASH_MS = 150;          // red border after an empty Go (ui-spec 3)
+const ARM_MS = 400;            // after show(): the opening tap's follow-up mouse events are over by then
 const CLICK_AFTER_TOUCH_MS = 800;   // a click this soon after a touch pointerup on the same button is that tap's echo
 
 // --- Pure helpers -----------------------------------------------------------------------------------------
@@ -112,7 +113,11 @@ function el(doc, tag, cls, text) {
 }
 
 class NameInput {
-  constructor({ getCanvasRect, onKeyboardOpen = null, onKeyboardClosed = null, doc = globalThis.document, win = globalThis } = {}) {
+  // timers: injectable for tests ({ set(fn, ms) -> id, clear(id) }).
+  constructor({ getCanvasRect, onKeyboardOpen = null, onKeyboardClosed = null, doc = globalThis.document, win = globalThis,
+    timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id) } } = {}) {
+    this.timers = timers;
+    this.armTimer = null;
     this.doc = doc;
     this.win = win;
     this.getCanvasRect = getCanvasRect;
@@ -202,10 +207,18 @@ class NameInput {
     this.setValue(value);
     this.root.classList.add('gn-on');
     this.updateRect();
+    // Tap-through: the screen opens on the pointerup of a menu tap, and the browser's follow-up mouse events for
+    // that tap (mousedown / click) are hit-tested again, so they landed on this new input when the menu row was under
+    // the field, focusing it (and on a phone raising the keyboard) uninvited. The input ignores pointers until that
+    // gesture is over. A timer, not "the next pointerdown": hit-testing happens before any handler could re-arm it.
+    this.input.style.pointerEvents = 'none';
+    this.timers.clear(this.armTimer);
+    this.armTimer = this.timers.set(() => { this.input.style.pointerEvents = ''; }, ARM_MS);
   }
 
   hide() {
     if (!this.opts) return;
+    this.timers.clear(this.armTimer);
     this.opts = null;
     if (this.focused) this.input.blur();
     this.root.classList.remove('gn-on', 'gn-compact');
@@ -266,11 +279,12 @@ class NameInput {
     this.root.classList.add('gn-compact');
     this.placeBar();
     // Pre-filled name selected, so typing replaces it (iOS ignores a select() inside focus; do it a tick later).
-    setTimeout(() => { try { this.input.setSelectionRange(0, this.input.value.length); } catch { /* blurred */ } }, 0);
+    this.selectTimer = setTimeout(() => { try { this.input.setSelectionRange(0, this.input.value.length); } catch { /* blurred */ } }, 0);
   }
 
   leaveCompact() {
     if (!this.focused) return;
+    clearTimeout(this.selectTimer);
     this.focused = false;
     this.root.classList.remove('gn-compact');
     this.updateRect();
@@ -297,8 +311,11 @@ class NameInput {
     s.fontSize = `${fontPx}px`;
   }
 
+  // Not called anywhere: there is one NameInput per page, and it lives as long as the page. Don't call it on
+  // pagehide: a page restored from the back/forward cache would come back without its input.
   destroy() {
     this.hide();
+    clearTimeout(this.selectTimer);
     this.unlisteners.forEach((f) => f());
     this.root.remove();
     this.style.remove();
