@@ -79,9 +79,10 @@ function logicalToCss(rect, canvasRect) {
 const CSS = `
 .gn-root { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
 .gn-root.gn-on { display: block; }
-.gn-input { position: fixed; box-sizing: border-box; margin: 0; border: 0; outline: none; background: transparent;
+.gn-input { position: fixed; z-index: 1; box-sizing: border-box; margin: 0; border: 0; outline: none; background: transparent;
   color: #E8F4FF; caret-color: #4FE8E0; font-family: "Share Tech Mono", monospace; pointer-events: auto;
-  -webkit-appearance: none; appearance: none; border-radius: 0; padding: 0; }
+  -webkit-appearance: none; appearance: none; border-radius: 0; padding: 0;
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: manipulation; }
 .gn-input::selection { background: rgba(18,163,163,0.45); color: #E8F4FF; }
 .gn-bar { position: fixed; display: none; box-sizing: border-box; pointer-events: auto;
   left: calc(env(safe-area-inset-left, 0px) + 8px); right: calc(env(safe-area-inset-right, 0px) + 8px);
@@ -94,7 +95,6 @@ const CSS = `
 .gn-row { display: flex; gap: 12px; align-items: stretch; height: 48px; margin: 6px 0; }
 .gn-slot { flex: 1; position: relative; border: 1.5px solid rgba(79,232,224,0.92); border-radius: 6px; background: #0A1228; }
 .gn-slot.gn-flash { border-color: #FF3B30; }
-.gn-root.gn-compact .gn-input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 14px; font-size: 20px; }
 .gn-btn { box-sizing: border-box; border-radius: 8px; font: 700 15px "Orbitron", sans-serif; color: #E8F4FF;
   border: 1.5px solid rgba(18,163,163,0.65); background: rgba(6,10,26,0.6); padding: 0 14px; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -241,22 +241,16 @@ class NameInput {
   updateRect() {
     if (!this.opts || this.focused || !this.getCanvasRect) return;
     const r = logicalToCss(this.opts.fieldRect, this.getCanvasRect());
-    const s = this.input.style;
-    s.left = `${r.left}px`;
-    s.top = `${r.top}px`;
-    s.width = `${r.width}px`;
-    s.height = `${r.height}px`;
-    s.padding = `0 0 0 ${FIELD_PAD * r.scale}px`;
-    s.fontSize = `${fieldFontPx(r.scale)}px`;
+    this.setInputBox(r, `0 0 0 ${FIELD_PAD * r.scale}px`, fieldFontPx(r.scale));
   }
 
-  // State B: the input moves into the compact bar at the top of the visual viewport.
+  // State B: the input is laid over the compact bar's field slot at the top of the visual viewport.
+  // It is NOT moved into the slot: moving a focused element in the DOM blurs it, which closed the keyboard the
+  // moment it opened (and broke long-press paste) on phones. It stays where it is and is only repositioned.
   enterCompact() {
     if (!this.opts) return;
     this.focused = true;
     this.onKeyboardOpen?.();
-    this.slot.appendChild(this.input);
-    this.input.removeAttribute('style');
     this.root.classList.add('gn-compact');
     this.placeBar();
     // Pre-filled name selected, so typing replaces it (iOS ignores a select() inside focus; do it a tick later).
@@ -267,7 +261,6 @@ class NameInput {
     if (!this.focused) return;
     this.focused = false;
     this.root.classList.remove('gn-compact');
-    this.root.appendChild(this.input);
     this.updateRect();
     this.win.scrollTo?.(0, 0);         // undo any pan Safari made for the keyboard
     this.onKeyboardClosed?.();
@@ -277,6 +270,19 @@ class NameInput {
     if (!this.focused) return;
     const vv = this.win.visualViewport;
     this.bar.style.top = `${(vv ? vv.offsetTop : 0) + 8}px`;
+    // The input follows the slot (the bar is visible now, so the slot has its real box).
+    const r = this.slot.getBoundingClientRect();
+    this.setInputBox({ left: r.left, top: r.top, width: r.width, height: r.height }, '0 14px', 20);
+  }
+
+  setInputBox(r, padding, fontPx) {
+    const s = this.input.style;
+    s.left = `${r.left}px`;
+    s.top = `${r.top}px`;
+    s.width = `${r.width}px`;
+    s.height = `${r.height}px`;
+    s.padding = padding;
+    s.fontSize = `${fontPx}px`;
   }
 
   destroy() {
