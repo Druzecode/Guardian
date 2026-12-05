@@ -88,6 +88,8 @@ class GameAudio {
   // Call from the first user gesture (key or pointer). Resumes Web Audio and starts music that was asked for.
   // resume() can take a while to settle (audio device start-up), so music asked for meanwhile is retried once it has.
   unlock() {
+    // Already running (a later gesture): only re-try the music, which is a no-op while it plays.
+    if (this.ctx?.state === 'running') { if (this.musicWanted) this.ensureMusic(); return; }
     const retry = () => { if (this.musicWanted) this.ensureMusic(); };
     if (this.ctx && this.ctx.state === 'suspended') {
       if (!this.listening) {

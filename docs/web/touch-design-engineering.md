@@ -8,8 +8,8 @@ Tracks GitHub issue #22 ("Add touchscreen support"). Design input only; nothing 
 
 **Built (web-port, merged in b410c39):**
 - **`src/touch.js` (`G.TouchControls`):** four fixed buttons in logical 790×570 coordinates: ◀ (20,452,120×96), ▶ (150,452,120×96), FIRE (590,452,180×96), PAUSE (738,66,44×44, below the HUD band). They're visible on a coarse pointer (`matchMedia('(pointer: coarse)')`), after the first `pointerType === 'touch'`, or with `?touch`. They're active only while the game is live.
-- **`platform/Input.js` pointer source:** a press inside a region holds that region's action until `pointerup`/`pointercancel`, per `pointerId`, so ◀ and FIRE work with two fingers at once. A tap is latched so that it can't fall between sim steps. Actions feed the same `InputState {left, right, fire}` as the keyboard.
-- **Menus:** `stack.tap(x, y)` runs the top screen's hit regions. That covers the title rows, the pause rows, the game-over buttons, and "tap anywhere to return" on High scores, How to play and About. The letterbox mapping (`toLogical`) is shared with the pointer source.
+- **Touch input (`src/touch.js`):** the pointer source that used to live in `platform/Input.js` is gone. Touch input now lives in `src/touch.js`. A press inside a region holds that region's action until `pointerup`/`pointercancel`, per `pointerId`, so ◀ and FIRE work with two fingers at once. A tap is latched so that it can't fall between sim steps. Actions feed the same `InputState {left, right, fire}` as the keyboard.
+- **Menus:** `stack.tap(x, y)` runs the top screen's hit regions. That covers the title rows, the pause rows, the game-over buttons, and "tap anywhere to return" on High scores, How to play and About. The letterbox mapping (`toLogical`) is shared with touch input.
 - **Page:** `canvas { touch-action: none }`, and the viewport meta is `width=device-width, initial-scale=1`.
 - **Tests:** unit tests for regions, multi-touch holds, retract on cancel and arrow direction. The e2e drives real CDP touch events (◀ moves the ship, PAUSE pauses) and checks that `prefers-reduced-motion` is honoured.
 

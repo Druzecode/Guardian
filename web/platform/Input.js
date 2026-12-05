@@ -1,6 +1,7 @@
 (function () {
 'use strict';
-// Input for the web build: keyboard and pointer/touch sources feeding one sim InputState and one set of menu actions.
+// Input for the web build: the keyboard source feeding one sim InputState and one set of menu actions. Touch input
+// is in src/touch.js and calls press() here.
 // Ported from Guardian.Game/KeyInput.cs (held + pressed-this-frame + typed text) and the keys the screens read.
 // Node-safe: nothing here touches window/document at load time. The event target is injected.
 const G = (globalThis.Guardian ??= {});
@@ -23,7 +24,7 @@ const KEY_ACTIONS = Object.freeze({
   KeyD: Object.freeze(['right']),
 });
 
-// anyKey: any fresh key or pointer press (the .NET AnyPressed() used by the About, GameOver, HighScores and HowToPlay screens).
+// anyKey: any fresh key press (the .NET AnyPressed() used by the About, GameOver, HighScores and HowToPlay screens).
 const ACTIONS = Object.freeze(['left', 'right', 'fire', 'up', 'down', 'confirm', 'back', 'pause', 'toggleArt', 'backspace', 'anyKey']);
 
 // Keys the game owns: suppress the browser's default (page scroll, Backspace navigation).
@@ -80,78 +81,11 @@ class KeyboardSource {
   }
 }
 
-// Pointer/touch source. Regions are rectangles in logical (790x570) coordinates; a press inside a region holds that
-// region's action until the pointer lifts. Each pointer id is tracked separately, so two fingers can hold two actions.
-class PointerSource {
-  // regions: [{ action, x, y, w, h }]. toLogical(clientX, clientY) -> { x, y } in logical coordinates.
-  constructor(target, sink, { regions = [], toLogical = (x, y) => ({ x, y }) } = {}) {
-    this.target = target;
-    this.sink = sink;
-    this.regions = regions.slice();
-    this.toLogical = toLogical;
-    this.pointers = new Map();   // pointerId -> action
-    this.listeners = [];
-    this.on('pointerdown', (e) => this.onDown(e));
-    this.on('pointerup', (e) => this.pointers.delete(e.pointerId));
-    this.on('pointercancel', (e) => this.drop(e.pointerId));
-    // A touch that leaves the canvas is a cancelled gesture. A mouse keeps its hold until the button comes up.
-    this.on('pointerleave', (e) => { if (e.pointerType !== 'mouse') this.drop(e.pointerId); });
-  }
-
-  // Releases a press that did not complete (cancelled gesture, e.g. the browser took over for scrolling).
-  // Its tap is retracted too, so a swipe can't fire.
-  drop(pointerId) {
-    const action = this.pointers.get(pointerId);
-    this.pointers.delete(pointerId);
-    if (action) {
-      this.sink.retract(action);
-      this.sink.retract('anyKey');   // the press also counted as an any-key press
-    }
-  }
-
-  on(type, fn) {
-    this.target.addEventListener(type, fn);
-    this.listeners.push([type, fn]);
-  }
-
-  // Replaces the regions (e.g. the touch buttons appear or go). Presses already held keep their action.
-  setRegions(regions) {
-    this.regions = regions.slice();
-  }
-
-  regionAt(x, y) {
-    return this.regions.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) ?? null;
-  }
-
-  onDown(e) {
-    const p = this.toLogical(e.clientX, e.clientY);
-    const region = this.regionAt(p.x, p.y);
-    if (!region) return;
-    e.preventDefault?.();
-    this.pointers.set(e.pointerId, region.action);
-    this.sink.press(region.action);
-    this.sink.anyKey();
-  }
-
-  held() {
-    return new Set(this.pointers.values());
-  }
-
-  reset() {
-    this.pointers.clear();
-  }
-
-  destroy() {
-    for (const [type, fn] of this.listeners) this.target.removeEventListener?.(type, fn);
-    this.listeners = [];
-  }
-}
-
 // Merges the sources. Two independent latches, because the sim steps at 60 Hz and the screens run per frame:
 //   sample()  -> InputState for the sim. A tap since the last sample still counts (a tap cannot fall between steps).
 //   actions() -> menu actions pressed since the last actions() call, plus typed text.
 class Input {
-  constructor({ keyTarget = null, pointer = null, onFirstInput = null } = {}) {
+  constructor({ keyTarget = null, onFirstInput = null } = {}) {
     this.stepTaps = new Set();
     this.frameTaps = new Set();
     this.typedBuffer = '';
@@ -161,30 +95,17 @@ class Input {
 
     const sink = {
       press: (action) => this.press(action),
-      retract: (action) => this.retract(action),
       typed: (ch) => { this.typedBuffer += ch; },
       anyKey: () => { this.press('anyKey'); this.markInput(); },
       reset: () => this.reset(),
     };
     if (keyTarget) this.sources.push(new KeyboardSource(keyTarget, sink));
-    if (pointer?.target) this.sources.push(new PointerSource(pointer.target, sink, pointer));
-  }
-
-  // Replaces the pointer regions of every pointer source (touch buttons). Call it when the set can change.
-  setPointerRegions(regions) {
-    for (const s of this.sources) if (s instanceof PointerSource) s.setRegions(regions);
   }
 
   press(action) {
     if (!ACTIONS.includes(action)) return;
     this.stepTaps.add(action);
     this.frameTaps.add(action);
-  }
-
-  // Removes a tap that has not been read yet. A tap already consumed by sample()/actions() stays (it happened).
-  retract(action) {
-    this.stepTaps.delete(action);
-    this.frameTaps.delete(action);
   }
 
   markInput() {
