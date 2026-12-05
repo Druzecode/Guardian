@@ -54,4 +54,85 @@ H.test('NameInput_RectMapping_PhoneLandscapeLetterbox', () => {
   H.near(r.height, 48 * s, 1e-9);
   H.near(r.scale, s, 1e-12);
 });
+
+// --- DOM overlay, through a minimal fake document --------------------------------------------------------------
+
+// Elements record how often they were moved: re-parenting a focused <input> blurs it in a real browser.
+function fakeDom() {
+  const make = (tag) => {
+    const listeners = new Map();
+    const classes = new Set();
+    const e = {
+      tagName: tag.toUpperCase(), children: [], parentNode: null, moves: 0, style: {}, attrs: {}, value: '',
+      textContent: '', className: '', rect: { left: 0, top: 0, width: 0, height: 0 },
+      classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) },
+      setAttribute(k, v) { e.attrs[k] = String(v); }, removeAttribute(k) { delete e.attrs[k]; },
+      appendChild(c) { if (c.parentNode) { c.parentNode.children.splice(c.parentNode.children.indexOf(c), 1); c.moves++; } c.parentNode = e; e.children.push(c); return c; },
+      append(...cs) { cs.forEach((c) => e.appendChild(c)); },
+      remove() { e.parentNode?.children.splice(e.parentNode.children.indexOf(e), 1); e.parentNode = null; },
+      addEventListener(t, fn) { listeners.set(t, [...(listeners.get(t) ?? []), fn]); },
+      removeEventListener(t, fn) { listeners.set(t, (listeners.get(t) ?? []).filter((f) => f !== fn)); },
+      dispatch(t, ev = {}) { for (const fn of listeners.get(t) ?? []) fn(ev); },
+      getBoundingClientRect() { return e.rect; },
+      setSelectionRange() {}, blur() { e.dispatch('blur'); },
+    };
+    return e;
+  };
+  const doc = { createElement: make, head: make('head'), body: make('body') };
+  const win = { addEventListener() {}, removeEventListener() {}, scrollTo() {}, visualViewport: null };
+  return { doc, win };
+}
+
+function overlay() {
+  const { doc, win } = fakeDom();
+  const events = [];
+  const ni = new NI({
+    doc, win,
+    getCanvasRect: () => ({ left: 152, top: 0, width: 540, height: 390 }),
+    onKeyboardOpen: () => events.push('open'), onKeyboardClosed: () => events.push('closed'),
+  });
+  ni.show({ value: 'NOVA', fieldRect: { x: 215, y: 242, w: 360, h: 48 } });
+  return { ni, events };
+}
+
+H.test('NameInput_Dom_StateAIsAVisibleTappableInputOverTheField', () => {
+  const { ni } = overlay();
+  const s = ni.input.style;
+  H.eq(ni.root.classList.contains('gn-on'), true);
+  H.eq(parseFloat(s.width) > 100 && parseFloat(s.height) >= 30, true, `${s.width} x ${s.height}`);
+  H.eq(parseFloat(s.fontSize) >= 16, true);
+  H.eq(ni.input.value, 'NOVA');
+  for (const [k, v] of Object.entries({ type: 'text', maxlength: '12', enterkeyhint: 'go', autocapitalize: 'characters' })) H.eq(ni.input.attrs[k], v, k);
+});
+
+H.test('NameInput_Dom_FocusDoesNotMoveTheInput', () => {
+  // Regression (phone test of the live build): enterCompact() moved the focused input into the bar's slot, which
+  // blurs it in a browser, so the keyboard closed as it opened and long-press paste failed.
+  const { ni, events } = overlay();
+  const parent = ni.input.parentNode;
+  ni.slot.rect = { left: 120, top: 38, width: 400, height: 48 };
+  ni.input.dispatch('focus');
+  H.eq(ni.focused, true);
+  H.eq(ni.input.moves, 0, 'not re-parented');
+  H.eq(ni.input.parentNode, parent);
+  H.eq(ni.root.classList.contains('gn-compact'), true);
+  H.eq([ni.input.style.left, ni.input.style.top, ni.input.style.width, ni.input.style.height], ['120px', '38px', '400px', '48px'], 'laid over the slot');
+  H.eq(events, ['open']);
+  ni.input.dispatch('blur');
+  H.eq(ni.input.moves, 0);
+  H.eq(ni.root.classList.contains('gn-compact'), false);
+  H.eq(ni.input.style.left, `${152 + 215 * (540 / 790)}px`, 'back over the canvas field');
+  H.eq(events, ['open', 'closed']);
+});
+
+H.test('NameInput_Dom_PasteIsFiltered', () => {
+  const { ni } = overlay();
+  const changes = [];
+  ni.opts.onChange = (v) => changes.push(v);
+  ni.input.value = 'ACE-1!\u{1F600}';
+  ni.input.selectionStart = ni.input.value.length;
+  ni.input.dispatch('input', {});
+  H.eq(ni.input.value, 'ACE1');
+  H.eq(changes, ['ACE1']);
+});
 })();
