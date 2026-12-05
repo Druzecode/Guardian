@@ -76,7 +76,7 @@ Music: `Audio/music_guardian.ogg` plays through `MediaPlayer` (looping `Song`). 
 
 A client-only browser port (branch `web-port`). Plain HTML5 and JavaScript, no framework, no build step. See `docs/web/proposal.md` (decisions, status).
 
-**Layout** (`web/`): `core/` (ported `Guardian.Core`: GameConfig, EnemyCatalog, OriginalCollision, PlayerProgress, GameSimulation, GameEvents, Entities, HighScores, Storage, EffectsConfig, ParticleSystem, ScreenShake, mathutil); `platform/` (`Input.js`, `Audio.js`); `src/` (`main.js` entry, `render.js`, `effects.js`, `gameplay.js`, `ui.js`, `touch.js`); `src/screens/` (ScreenStack and the menu screens); `assets/` (synced copy, see below); `tests/` (node and browser test runner); `index.html` is the game page.
+**Layout** (`web/`): `core/` (ported `Guardian.Core`: GameConfig, EnemyCatalog, OriginalCollision, PlayerProgress, GameSimulation, GameEvents, Entities, HighScores, Storage, EffectsConfig, ParticleSystem, ScreenShake, mathutil); `platform/` (`Input.js`, `Audio.js`); `src/` (`main.js` entry, `render.js`, `effects.js`, `gameplay.js`, `ui.js`, `layout.js` (touch layouts, `docs/web/touch-design.md`), `touch.js`, `nameInput.js`); `src/screens/` (ScreenStack and the menu screens); `assets/` (synced copy, see below); `tests/` (node and browser test runner); `index.html` is the game page.
 
 **Conventions (Option A):** classic `<script>` tags only (no modules, no bundler), so `file://` works. Every file is an IIFE with `const G = (globalThis.Guardian ??= {});` and attaches to `G`. Load order is harness, core, platform, src, tests. `web/index.html` and `web/tests/index.html` set it, and `web/tests/run.js` mirrors it, so add new files to both.
 

@@ -234,7 +234,7 @@ H.test('Title_DownAndUpWrapAround', () => {
   const title = new (S().TitleScreen)(app);
   const stack = stackWith(app, title);
   stack.update(0, acts({ up: true }));
-  H.eq(title.selected, 4);                           // wraps to QUIT
+  H.eq(title.selected, 5);                           // wraps to QUIT (index 5, after SETTINGS)
   stack.update(0, acts({ down: true }));
   H.eq(title.selected, 0);                           // and back to NEW GAME
 });
@@ -244,7 +244,7 @@ H.test('Title_BackMovesToQuit_ThenBackAgainQuits', () => {
   const title = new (S().TitleScreen)(app);
   const stack = stackWith(app, title);
   stack.update(0, acts({ back: true }));
-  H.eq([title.selected, app.log.quits.length], [4, 0]);
+  H.eq([title.selected, app.log.quits.length], [5, 0]);
   stack.update(0, acts({ back: true }));
   H.eq(app.log.quits.length, 1);
 });
@@ -252,7 +252,7 @@ H.test('Title_BackMovesToQuit_ThenBackAgainQuits', () => {
 H.test('Title_ConfirmOnQuitCallsQuit', () => {
   const app = makeApp();
   const title = new (S().TitleScreen)(app);
-  title.selected = 4;
+  title.selected = 5;
   stackWith(app, title).update(0, acts({ confirm: true }));
   H.eq(app.log.quits.length, 1);
 });
@@ -299,7 +299,7 @@ H.test('Title_NoQuit_IsNotDrawnAndHasNoHitRegion', () => {
   const text = drawnText(ctx);
   for (const label of ['NEW GAME', 'HIGH SCORES', 'HOW TO PLAY', 'ABOUT']) H.eq(text.includes(label), true, label);
   H.eq(text.includes('QUIT'), false);
-  H.eq(title.hitRegions().map((r) => r.id), [0, 1, 2, 3]);
+  H.eq(title.hitRegions().map((r) => r.id), [0, 1, 2, 3, 4]);   // SETTINGS is the last row without QUIT
 });
 
 H.test('Title_NoQuit_UpWrapsToAbout', () => {
@@ -307,7 +307,7 @@ H.test('Title_NoQuit_UpWrapsToAbout', () => {
   const title = new (S().TitleScreen)(app);
   const stack = stackWith(app, title);
   stack.update(0, acts({ up: true }));
-  H.eq(title.selected, 3);                           // ABOUT, not QUIT
+  H.eq(title.selected, 4);                           // SETTINGS, the last row without QUIT
   stack.update(0, acts({ down: true }));
   H.eq(title.selected, 0);
 });
@@ -823,5 +823,246 @@ H.test('AllScreens_DrawWithoutErrorsInEveryState', () => {
       H.eq(ctx.calls.length > 0, true, `${screen.constructor.name} at ${t}`);
     }
   }
+});
+
+// --- Touch (docs/web/touch-design.md §4-§7) ------------------------------------------------------------------------
+
+const touchApp = (over = {}) => makeApp({ lastInput: 'touch', ...over });
+
+H.test('Touch_PressThenLiftInsideActivates', () => {
+  const app = touchApp();
+  const title = new (S().TitleScreen)(app);
+  const stack = stackWith(app, title);
+  const r = title.hitRegions()[2];                  // HOW TO PLAY
+  stack.pointer('down', r.x + 10, r.y + 10);
+  H.eq(title.pressedRegion, 2, 'pressed style while the finger is down');
+  H.eq(stack.top, title, 'nothing happens on the press');
+  H.eq(stack.pointer('up', r.x + 12, r.y + 12), true);
+  H.eq(stack.top instanceof S().HowToPlayScreen, true);
+  H.eq(title.pressedRegion, null);
+});
+
+H.test('Touch_SlidingOffCancels', () => {
+  const app = touchApp();
+  const title = new (S().TitleScreen)(app);
+  const stack = stackWith(app, title);
+  const r = title.hitRegions()[0];
+  stack.pointer('down', r.x + 10, r.y + 10);
+  stack.pointer('move', r.x + 10, r.y + r.h + 30);  // onto the next row
+  H.eq(title.pressedRegion, null);
+  stack.pointer('move', r.x + 10, r.y + 10);       // and back: still cancelled
+  H.eq(stack.pointer('up', r.x + 10, r.y + 10), false);
+  H.eq(stack.top, title);
+  H.eq(app.log.started.length, 0);
+});
+
+H.test('Touch_TitleRowsAre48TallOnA58Pitch_KeyboardRowsUnchanged', () => {
+  const keys = new (S().TitleScreen)(makeApp({ canQuit: false }));
+  H.eq(keys.hitRegions().map((r) => [r.y, r.h]), [[245, 34], [289, 34], [333, 34], [377, 34], [421, 34]]);
+  const touch = new (S().TitleScreen)(touchApp({ canQuit: false }));
+  const rs = touch.hitRegions();
+  H.eq(rs.map((r) => r.h), [58, 58, 58, 58, 58]);
+  H.eq(rs[0].w, 340);
+  for (let i = 1; i < rs.length; i++) H.eq(rs[i].y, rs[i - 1].y + rs[i - 1].h, 'the whole pitch, no gaps');
+});
+
+H.test('Touch_TitleHidesTheKeyboardHint', () => {
+  const draw = (app) => { const ctx = fakeCtx(); new (S().TitleScreen)(app).draw(ctx, new G.Ui(ctx)); return drawnText(ctx); };
+  H.eq(draw(makeApp()).some((s) => s.includes('ENTER  CONFIRM')), true);
+  H.eq(draw(touchApp()).some((s) => s.includes('ENTER  CONFIRM')), false);
+  H.eq(draw(touchApp()).includes('SETTINGS'), true);
+});
+
+H.test('Touch_BackChipOnlyInTouchMode', () => {
+  for (const [app, expected] of [[makeApp(), false], [touchApp(), true]]) {
+    const stack = stackWith(app, new (S().TitleScreen)(app), new (S().HighScoresScreen)(app));
+    H.eq(stack.regionsOf(stack.top).some((r) => r.id === 'back'), expected);
+    const ctx = fakeCtx();
+    stack.drawChrome(ctx, new G.Ui(ctx));
+    H.eq(drawnText(ctx).includes('BACK'), expected);
+  }
+});
+
+H.test('Touch_BackChipPopsOrUsesTheScreensOwnBack', () => {
+  const app = touchApp({ backRect: { x: -100, y: 10, w: 80, h: 40 } });
+  const title = new (S().TitleScreen)(app);
+  const stack = stackWith(app, title, new (S().AboutScreen)(app));
+  stack.pointer('down', -90, 20);
+  stack.pointer('up', -90, 20);
+  stack.finishTransitions();
+  H.eq(stack.top, title, 'About pops');
+  let resumed = 0;
+  stack.push(new (S().PauseScreen)(app, { onResume() { resumed++; }, onQuit() {} }));
+  stack.finishTransitions();
+  stack.pointer('down', -90, 20);
+  stack.pointer('up', -90, 20);
+  H.eq(resumed, 1, 'Pause resumes');
+});
+
+H.test('Touch_PauseRowsAre48Tall', () => {
+  const touch = new (S().PauseScreen)(touchApp(), {});
+  H.eq(touch.hitRegions().map((r) => r.h), [48, 48]);
+  const keys = new (S().PauseScreen)(makeApp(), {});
+  H.eq(keys.hitRegions().map((r) => [r.y, r.h]), [[275, 34], [315, 34]]);
+});
+
+H.test('Touch_GameOverButtonsGrowTo48', () => {
+  const touch = new (S().GameOverScreen)(touchApp(), result(900));
+  const keys = new (S().GameOverScreen)(makeApp(), result(900));
+  H.eq(touch.hitRegions().every((r) => r.h === 48 && r.w === 130), true);
+  H.eq(keys.hitRegions().every((r) => r.h === 36), true);
+  H.eq(touch.hitRegions()[0].y, keys.hitRegions()[0].y - 6, 'centred on the same line');
+});
+
+H.test('Touch_HintsFollowTheLastInputDevice', () => {
+  const app = makeApp();
+  const screen = new (S().HighScoresScreen)(app);
+  const text = () => { const ctx = fakeCtx(); screen.draw(ctx, new G.Ui(ctx)); return drawnText(ctx); };
+  H.eq(text().includes('ANY KEY  BACK'), true);
+  app.lastInput = 'touch';
+  H.eq(text().includes('TAP ANYWHERE TO RETURN'), true);
+  app.lastInput = 'keyboard';
+  H.eq(text().includes('ANY KEY  BACK'), true);
+});
+
+H.test('Touch_AboutUrlOpensTheRepo_ElsewhereReturns', () => {
+  const app = touchApp();
+  const title = new (S().TitleScreen)(app);
+  const about = new (S().AboutScreen)(app);
+  const stack = stackWith(app, title, about);
+  const url = about.hitRegions().find((r) => r.id === 'url');
+  stack.tap(url.x + 5, url.y + 5);
+  H.eq(app.log.opened.length, 1);
+  H.eq(stack.top, about);
+  stack.tap(395, 520);
+  stack.finishTransitions();
+  H.eq(stack.top, title);
+});
+
+H.test('Touch_HowToPlayShowsTheButtonsAndReplaysTheOverlay', () => {
+  let shown = 0;
+  const app = touchApp({ showControlsOverlay: () => { shown++; } });
+  const screen = new (S().HowToPlayScreen)(app);
+  const stack = stackWith(app, new (S().TitleScreen)(app), screen);
+  const ctx = fakeCtx();
+  screen.draw(ctx, new G.Ui(ctx));
+  const text = drawnText(ctx);
+  H.eq(text.includes('SPACE'), false, 'no key caps on touch');
+  H.eq(text.includes('SHOW CONTROLS OVERLAY'), true);
+  const row = screen.hitRegions().find((r) => r.id === 'overlay');
+  stack.tap(row.x + 5, row.y + 5);
+  H.eq(shown, 1);
+  H.eq(stack.top, screen, 'does not also return');
+  H.eq(new (S().HowToPlayScreen)(makeApp({ showControlsOverlay() {} })).hitRegions().length, 1, 'keyboard: tap anywhere only');
+});
+
+H.test('Touch_ControlsOverlayClosesOnAnyTapOrKey', () => {
+  const app = touchApp();
+  const under = probe('game');
+  for (const close of ['tap', 'key']) {
+    const overlay = new (S().ControlsOverlayScreen)(app);
+    const stack = stackWith(app, under, overlay);
+    H.eq(overlay.showsTouchTutorial, true);
+    if (close === 'tap') { stack.pointer('down', -50, 30); stack.pointer('up', -50, 30); }
+    else stack.update(0, acts({ anyKey: true }));
+    stack.finishTransitions();
+    H.eq(stack.top, under, close);
+  }
+});
+
+H.test('Settings_RowsDependOnTheDevice', () => {
+  H.eq(new (S().SettingsScreen)(makeApp()).rows, ['reduce', 'sound']);
+  H.eq(new (S().SettingsScreen)(makeApp({ touchDevice: true, fullscreen: { supported: true } })).rows,
+    ['swap', 'reduce', 'sound', 'fullscreen']);
+});
+
+H.test('Settings_TogglesAreStoredAndApplied', () => {
+  const applied = [];
+  const app = makeApp({
+    touchDevice: true,
+    applyLayout: () => applied.push('layout'), applyAudio: () => applied.push('audio'),
+    applyReduceEffects: () => applied.push('reduce'),
+  });
+  const screen = new (S().SettingsScreen)(app);
+  const stack = stackWith(app, new (S().TitleScreen)(app), screen);
+  for (const id of ['swap', 'sound', 'reduce']) {
+    const r = screen.hitRegions().find((x) => x.id === id);
+    stack.tap(r.x + 5, r.y + 5);
+  }
+  H.eq(applied, ['layout', 'audio', 'reduce']);
+  const saved = G.Settings.load(new G.KeyValueStore(app.fake));
+  H.eq([saved.touchSwap, saved.muted, saved.reduceEffects], [true, true, true]);
+});
+
+H.test('Settings_KeyboardSelectsTogglesAndGoesBack', () => {
+  const app = makeApp();
+  const title = new (S().TitleScreen)(app);
+  const screen = new (S().SettingsScreen)(app);
+  const stack = stackWith(app, title, screen);
+  stack.update(0, acts({ down: true }));
+  H.eq(screen.selected, 1);
+  stack.update(0, acts({ confirm: true }));
+  H.eq(app.settings.muted, true);
+  stack.update(0, acts({ back: true }));
+  stack.finishTransitions();
+  H.eq(stack.top, title);
+});
+
+H.test('Settings_TitleRowOpensIt', () => {
+  const app = touchApp({ canQuit: false });
+  const title = new (S().TitleScreen)(app);
+  const stack = stackWith(app, title);
+  const r = title.hitRegions()[4];
+  stack.pointer('down', r.x + 5, r.y + 5);
+  stack.pointer('up', r.x + 5, r.y + 5);
+  H.eq(stack.top instanceof S().SettingsScreen, true);
+});
+
+H.test('Settings_NewFlagsRoundTripAndKeepTheDotNetShapeWhenUnset', () => {
+  const app = makeApp();
+  app.settings.setLastPilot('ACE');
+  H.eq(JSON.parse(app.fake.getItem(G.KEYS.settings)), { lastPilot: 'ACE' });
+  app.settings.setFlag('touchTutorialSeen', true);
+  const back = G.Settings.load(new G.KeyValueStore(app.fake));
+  H.eq([back.touchTutorialSeen, back.touchSwap, back.muted, back.lastPilot], [true, false, false, 'ACE']);
+  H.eq(app.settings.setFlag('bogus', true), false);
+});
+
+H.test('NameEntry_TouchUsesTheDeviceKeyboardOverlay', () => {
+  const calls = [];
+  const ni = {
+    focused: false,
+    show(o) { calls.push('show'); this.opts = o; },
+    hide() { calls.push('hide'); },
+    setValue(v) { calls.push(`value:${v}`); },
+  };
+  const app = touchApp({ nameInput: ni });
+  app.settings.setLastPilot('NOVA');
+  const title = new (S().TitleScreen)(app);
+  const screen = new (S().NameEntryScreen)(app);
+  const stack = stackWith(app, title, screen);
+  H.eq(calls[0], 'show');
+  H.eq(ni.opts.value, 'NOVA');
+  ni.opts.onChange('ACE');
+  H.eq(screen.name, 'ACE');
+  H.eq(ni.opts.onSubmit(), true);
+  H.eq(app.log.started, ['ACE']);
+  ni.opts.onChange('  ');
+  H.eq(ni.opts.onSubmit(), false, 'empty: flash and stay');
+  const start = screen.hitRegions().find((r) => r.id === 'start');
+  H.eq(!!start, true, 'START is a tap target in state A');
+  ni.focused = true;
+  H.eq(screen.hitRegions(), [], 'state B: the DOM bar has the buttons');
+  ni.opts.onBack();
+  stack.finishTransitions();
+  H.eq(stack.top, title);
+  H.eq(calls.includes('hide'), true);
+});
+
+H.test('NameEntry_KeyboardPathUnchanged', () => {
+  const app = makeApp({ nameInput: { show() { throw new Error('no overlay on desktop'); } } });
+  const screen = new (S().NameEntryScreen)(app);
+  stackWith(app, new (S().TitleScreen)(app), screen);
+  H.eq(screen.hitRegions(), []);
 });
 })();

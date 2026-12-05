@@ -68,6 +68,7 @@ class ScreenStack {
     this.screens = [];
     this.enterState = null;   // { screen, elapsed } while the top screen fades in
     this.exitState = null;    // { screen, elapsed } while the last popped screen fades out
+    this.press = null;        // { screen, region, cancelled } while a touch is down on a region
     // Screens see the app through a prototype chain, so they always read live values (e.g. app.scores)
     // and get navigation through app.nav without changing the app object.
     this.context = Object.create(app);
@@ -103,7 +104,7 @@ class ScreenStack {
 
   push(screen) {
     this.screens.push(screen);
-    screen.enter?.();
+    screen.enter?.(this.context);
     this.enterState = { screen, elapsed: 0 };
   }
 
@@ -178,6 +179,18 @@ class ScreenStack {
     if (exit) this.drawOne(ctx, ui, exit.screen, exit.alpha, 0);
   }
 
+  // The BACK chip (touch-design §4), on top of whatever the screen drew. Separate from draw() because in the column
+  // layout it sits outside the 790x570 field, which main.js clips while the screens draw. Touch mode only.
+  drawChrome(ctx, ui) {
+    if (!this.showsBack(this.top)) return;
+    const pressed = this.press !== null && !this.press.cancelled && this.press.region.id === 'back';
+    ui.backChip(this.backRect(), pressed);
+  }
+
+  showsBack(screen) {
+    return !!screen?.hasBack && this.app.lastInput === 'touch';
+  }
+
   drawOne(ctx, ui, screen, alpha, offsetY) {
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -188,12 +201,82 @@ class ScreenStack {
 
   // Runs the top screen's hit region under (x, y). Returns true if one was hit. Ignored during a transition.
   tap(x, y) {
-    const top = this.top;
-    if (this.transitioning || !top?.hitRegions) return false;
-    const hit = top.hitRegions().find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+    if (this.transitioning) return false;
+    const hit = this.regionAt(x, y);
     if (!hit) return false;
-    top.tap?.(hit.id, this.context);
+    this.activate(hit);
     return true;
+  }
+
+  // --- Touch: press, move, lift, cancel (touch-design §4) -------------------------------------------------------
+
+  // The top screen's regions, with the BACK chip first when the screen has a back action.
+  regionsOf(top) {
+    const own = top?.hitRegions ? top.hitRegions() : [];
+    return this.showsBack(top) ? [{ id: 'back', action: 'back', ...this.backRect() }, ...own] : own;
+  }
+
+  backRect() {
+    return this.app.backRect ?? { x: 0, y: 0, w: 116, h: 44 };
+  }
+
+  regionAt(x, y) {
+    const top = this.top;
+    if (!top) return null;
+    return this.regionsOf(top).find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) ?? null;
+  }
+
+  activate(region) {
+    if (region.action === 'back') this.back();
+    else this.top?.tap?.(region.id, this.context);
+  }
+
+  // Rows and buttons act when the finger lifts inside the region it went down on. Sliding off cancels.
+  // type: 'down' | 'move' | 'up' | 'cancel'. Returns true when a region was activated (on 'up').
+  pointer(type, x, y) {
+    if (type === 'down') {
+      this.noteInput('touch');
+      if (this.transitioning) return false;
+      const hit = this.regionAt(x, y);
+      if (!hit) return false;
+      this.press = { screen: this.top, region: hit, cancelled: false };
+      this.top.pressedRegion = hit.id;
+      return true;
+    }
+    if (!this.press) return false;
+    const press = this.press;
+    if (type === 'move') {
+      if (this.regionAt(x, y)?.id !== press.region.id) press.cancelled = true;
+      press.screen.pressedRegion = press.cancelled ? null : press.region.id;
+      return true;
+    }
+    if (type === 'up') {
+      const hit = !press.cancelled && press.screen === this.top && this.regionAt(x, y)?.id === press.region.id;
+      this.clearPress();
+      if (hit) this.activate(press.region);
+      return hit;
+    }
+    if (type === 'cancel') this.clearPress();
+    return false;
+  }
+
+  clearPress() {
+    if (this.press) this.press.screen.pressedRegion = null;
+    this.press = null;
+  }
+
+  // The BACK action: the screen's onBack if it has one (Pause resumes, GameOver goes to the title), else pop.
+  back() {
+    const top = this.top;
+    if (!top?.hasBack) return false;
+    if (top.onBack) top.onBack(this.context);
+    else this.pop();
+    return true;
+  }
+
+  // Called by main.js on keyboard input ('keys') and by touch ('touch'). Drives the hint lines (app.lastInput).
+  noteInput(source) {
+    this.app.lastInput = source;
   }
 }
 

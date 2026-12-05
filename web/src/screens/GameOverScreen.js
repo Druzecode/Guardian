@@ -37,6 +37,13 @@ class GameOverScreen {
 
   get isOverlay() { return true; }
 
+  get hasBack() { return true; }
+
+  // BACK chip goes to the title, as Esc does (MENU).
+  onBack(app) {
+    app.nav.returnToTitle();
+  }
+
   update(dtMs, actions, app) {
     const dt = dtMs / 1000;   // API is milliseconds; these timers work in seconds
     this.time += dt;
@@ -75,7 +82,9 @@ class GameOverScreen {
 
   buttonRects() {
     const { banner, top } = layout(this.rank);
-    return BUTTON_LABELS.map((_, i) => ({ id: i, x: 188 + i * 144, y: top + 230 + banner, w: 130, h: 36 }));
+    // On touch the 36 px buttons grow to 48 px, centred on the same line (touch-design §4).
+    const grow = this.app.lastInput === 'touch' ? 6 : 0;
+    return BUTTON_LABELS.map((_, i) => ({ id: i, x: 188 + i * 144, y: top + 230 + banner - grow, w: 130, h: 36 + 2 * grow }));
   }
 
   hitRegions() {
@@ -115,8 +124,8 @@ class GameOverScreen {
       ui.text(value, x, top + 190 + b, ui.mono(20), ink, 'center');
     }
 
-    this.buttonRects().forEach((rect, i) => ui.button(BUTTON_LABELS[i], rect, i === this.button));
-    ui.text('LEFT / RIGHT  SELECT      ENTER  CONFIRM', 395, top + 288 + b, ui.mono(12), dim, 'center');
+    this.buttonRects().forEach((rect, i) => ui.button(BUTTON_LABELS[i], rect, i === this.button || i === this.pressedRegion));
+    if (this.app.lastInput !== 'touch') ui.text('LEFT / RIGHT  SELECT      ENTER  CONFIRM', 395, top + 288 + b, ui.mono(12), dim, 'center');
   }
 }
 

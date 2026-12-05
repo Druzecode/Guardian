@@ -24,6 +24,8 @@ class HighScoresScreen {
     if (actions.anyKey) app.nav.pop();
   }
 
+  get hasBack() { return true; }
+
   hitRegions() {
     return [{ id: 'any', x: 0, y: 0, w: G.GameConfig.screenWidth, h: G.GameConfig.screenHeight }];
   }
@@ -82,7 +84,8 @@ class HighScoresScreen {
       ui.rule(175, 615, cy + 20, G.Ui.rgba(teal, 0.14));
     }
 
-    ui.text('ANY KEY  BACK', 395, top + height - 20, mono12, dim, 'center');
+    if (this.app.lastInput === 'touch') ui.text('TAP ANYWHERE TO RETURN', 395, top + height - 20, mono12, dim, 'center');
+    else ui.text('ANY KEY  BACK', 395, top + height - 20, mono12, dim, 'center');
   }
 }
 
