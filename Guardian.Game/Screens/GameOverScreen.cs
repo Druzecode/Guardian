@@ -58,7 +58,9 @@ public sealed class GameOverScreen : Screen
             return;
         }
 
-        if (_rank > 0 && !_scoresShown && anyKey)
+        // The first key shows a new high score's table. Arrow keys are not that key: they move the selection.
+        bool navigating = input.Pressed(Keys.Left) || input.Pressed(Keys.Right) || input.Pressed(Keys.Up) || input.Pressed(Keys.Down);
+        if (_rank > 0 && !_scoresShown && anyKey && !navigating)
         {
             ShowScores();
             return;

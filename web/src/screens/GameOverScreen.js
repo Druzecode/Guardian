@@ -53,7 +53,9 @@ class GameOverScreen {
       if (actions.anyKey) this.time = COUNT_UP_SECONDS;   // any key skips the count-up
       return;
     }
-    if (this.rank > 0 && !this.scoresShown && actions.anyKey) {
+    // The first key shows a new high score's table. Arrow keys are not that key: they move the selection.
+    const navigating = actions.left || actions.right || actions.up || actions.down;
+    if (this.rank > 0 && !this.scoresShown && actions.anyKey && !navigating) {
       this.showScores(app);
       return;
     }
