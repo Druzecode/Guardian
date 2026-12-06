@@ -67,7 +67,7 @@ Notes:
 
 **GitHub Pages (Searched limits):**
 1. Create a repo and copy the web build (`index.html` and assets) into it, or into `docs/`.
-2. Settings > Pages > Source: `Deploy from a branch`, branch `main`, folder `/` or `/docs`.
+2. Settings > Pages > Source: `GitHub Actions`. This repo deploys with `.github/workflows/pages.yml`. `Deploy from a branch` also works, but this repo does not use it.
 3. Visit `https://<user>.github.io/<repo>/`. Relative paths only (no leading `/`).
 
 **itch.io (community-reported limits; itch docs link: <https://itch.io/docs/creators/html5>):**

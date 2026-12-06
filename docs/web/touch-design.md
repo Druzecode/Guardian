@@ -1,6 +1,8 @@
 # Touchscreen support: UX design
 
-Tracks GitHub issue #22. **Scope: the web version (`web/`) only.** Nothing changes in the .NET build (`Guardian.Game`) or the legacy C++ build (`Original/`). This is a design for review; nothing here is built yet. Engineering input: [`touch-design-engineering.md`](touch-design-engineering.md). Visual tokens come from [`../ui-spec.md`](../ui-spec.md) §0 and [`../art-direction.md`](../art-direction.md). Mockups are in [`touch-mockups/`](touch-mockups/).
+**Status (2026-12-05): built and live on GitHub Pages.** Decisions are in §8. Where numbers differ from the code, the code wins: the logical canvas is 790×570 (`web/src/layout.js`), not the 820×592 in §2.
+
+Tracks GitHub issue #22. **Scope: the web version (`web/`) only.** Nothing changes in the .NET build (`Guardian.Game`) or the legacy C++ build (`Original/`). It was written as a design for review and is now built (see the status line above). Engineering input: [`touch-design-engineering.md`](touch-design-engineering.md). Visual tokens come from [`../ui-spec.md`](../ui-spec.md) §0 and [`../art-direction.md`](../art-direction.md). Mockups are in [`touch-mockups/`](touch-mockups/).
 
 Sizes are in **CSS px** unless they say "logical" (the 790×570 canvas). Controls are drawn and hit-tested in CSS px and converted with the live canvas scale, so they keep the same physical size on every device.
 

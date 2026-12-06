@@ -1,5 +1,7 @@
 # Guardian – Design Discovery
 
+> **Status (2026-12-05): finished, kept as history.** The port is done. For the current state, read `CLAUDE.md` and `docs/port-design.md`. The sections on the original game describe the Win32 code as it was. Decisions are under "Decisions made" and "Open decisions".
+
 Review of the existing game ahead of the graphics and gameplay upgrade. This is a read-through of the code, resource script and bitmap headers. Nothing has been built or run.
 
 ## What the game is
@@ -21,7 +23,7 @@ Chosen by a `randnum` roll in the `Rock` constructor (`Rock.cpp`).
 
 ### Scoring, levels and lives
 
-- The level rises every 500 points, up to a cap of 12.
+- The level rises every 500 points in the original, and every 250 in the port (`GameConfig.PointsPerLevel`). Both are capped at 12.
 - Higher levels spawn enemies faster (3000 ms down to about 500 ms) and, every third level, move rocks faster.
 - Every fourth level gives an extra life.
 - You start with 3 lives. You lose one when a rock hits the ship or after 3 rocks get past you.
@@ -59,7 +61,7 @@ One shot at a time, auto-repeating about every 400 ms while Space is held. Shots
 ## Findings that affect the upgrade
 
 1. **Enemy identifiers (CLAUDE.md corrected).** Width 98 is the **alien** and height 90 is the **comet**. CLAUDE.md had them swapped and has been fixed. The magic numbers in `Rock.cpp` and `Rocks.cpp` also don't all agree with each other: `Rocks::MoveRocks` and `Rocks::HitShip` don't explode aliens at all, and `Rock::DrawRock` reads `width != 98` as "not horizontal". Any new sprite sizes will break this logic unless it's replaced with an enemy-type enum first.
-2. **Level calculation bug in `Player::AddScore` (fixed).** The thresholds used strict `>` and `<`, so a score of exactly 500, 1000 and so on left `level2` uninitialized. It is now `Score / 500 + 1`, capped at 12, so exact multiples count as the higher level.
+2. **Level calculation bug in `Player::AddScore` (fixed).** The thresholds used strict `>` and `<`, so a score of exactly 500, 1000 and so on left `level2` uninitialized. It is now `Score / 500 + 1`, capped at 12, so exact multiples count as the higher level. The port uses 250-point steps (`GameConfig.PointsPerLevel`).
 3. *(Developer agent: items 3–6 are cleanup for the modern-toolset work.)* **Shot hit-testing is coarse.** It uses a single x range and a y window of about 20 px, and only one shot can score per timer tick.
 4. **Rock list fragility.** Removing a rock mid-iteration relies on `RemoveRock` and `SetCurrent`, and `MoveRocks` and `HitRocks` share the `index` member, so nested use is unsafe.
 5. **Small memory and handle leaks.** `ShipHit` reloads 4 bitmaps on every hit and never frees them. `nBuffer` is leaked. `GetDC` is called on every timer tick, including in `TimerProc` where the result is mostly unused.
@@ -67,9 +69,9 @@ One shot at a time, auto-repeating about every 400 ms while Space is held. Shots
 
 ## Decisions made
 
-- **Port to C#.** The developer agent will do the port and the cleanup of findings 3–6 (modern toolset, hit-testing, list handling, leaks, build problems).
-- **Platform:** Windows only for now. Cross-platform might be interesting someday, so it shouldn't be designed out.
-- **Renderer recommendation: MonoGame** (see below). Awaiting the user's final confirmation. Nothing has been set up yet.
+- **Decided: port to C#.** Done (see `docs/port-design.md`).
+- **Decided: platform.** The plan started Windows-only. The DesktopGL build now runs on Windows, macOS and Linux.
+- **Decided: MonoGame** (DesktopGL, see below). The project is set up and the port is finished.
 - **Findings 1 and 2 are done:** `CLAUDE.md` enemy identifiers corrected, and `Player::AddScore` now uses `Score / 500 + 1` capped at 12 (uncompiled and uncommitted at time of writing).
 
 ## Renderer recommendation: MonoGame
@@ -99,18 +101,18 @@ One shot at a time, auto-repeating about every 400 ms while Space is held. Shots
 3. Move to a single game loop with delta-time updates and one back buffer.
 4. Do the graphics upgrade on that foundation: transparent PNG sprites, scrolling starfield, particle explosions and a proper HUD in place of the status bar.
 
-## Next steps (resume here)
+## Next steps (resume here) — obsolete
 
 1. **Confirm the renderer.** MonoGame is the recommendation. Raylib-cs is the alternative.
 2. **Art direction** (designer): palette, sprite sizes, HUD layout, effects list. This gives the developer agent a visual target for the port.
 3. **Optional prototype:** a minimal MonoGame project with one sprite, a starfield and a bloom pass, to check the look before committing.
 4. **Developer agent:** the C# port and the cleanup of findings 3–6.
 
-## Open decisions
+## Open decisions — all resolved
 
-- **Renderer:** confirm MonoGame, or choose another.
-- **Compatibility:** should the 2001 look be preserved as an option (for example a retro palette mode), or is a full visual redesign fine? Not yet answered.
-- **Asset approach:** hand-redraw the sprites, upscale and clean up the originals, or generate new art? Not yet discussed.
+- **Renderer: decided, MonoGame DesktopGL.**
+- **Compatibility: decided, the modern look is the default. The classic sprite set toggles with F2.**
+- **Asset approach: decided, PNGs generated from the original BMPs by `tools/art/`, plus new modern art (`art-direction.md`).**
 
 ## Working notes for the next session
 

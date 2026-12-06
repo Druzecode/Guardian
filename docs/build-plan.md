@@ -1,5 +1,7 @@
 # Guardian – Build, Tag and .NET Port Plan
 
+> **Status (2026-12-05): finished, kept as history.** The C++ original builds and runs (2026-11-30). The .NET port is done: MonoGame DesktopGL on .NET 10, a 790×570 canvas, and saves in AppData. The client-only web port (`web/`, `docs/web/`) and its touch support are live on GitHub Pages. For the current state, read `CLAUDE.md`, `docs/port-design.md` and `docs/web/proposal.md`.
+
 Written at the end of a session so work can resume cold. Companion doc: `design-discovery.md` (Designer agent's review of gameplay and graphics).
 
 ## Status (as of 2026-11-27)
@@ -9,8 +11,8 @@ Written at the end of a session so work can resume cold. Companion doc: `design-
 | CLAUDE.md created | Done, pushed |
 | Compile-compat fixes to the C++ source | Done, pushed in `23411a5` on `master`. **Never compiled.** |
 | Confirm the C++ build and run | **Done 2026-11-30.** Built x86 with `cl`/`rc` (VS 18 Community, MSVC 14.52). The user ran it and it looked good. Command is in CLAUDE.md. |
-| Tag the original version | Ready: build verified. Awaiting the user's OK on the tag name and push. |
-| .NET port | Not started; design decisions still open |
+| Tag the original version | Not re-checked in the 2026-12-05 refresh. Check `git tag` before assuming it exists. |
+| .NET port | **Done.** Decisions are under "Decided" below. |
 
 ### Uncommitted changes in the working tree (not mine, from the Designer agent)
 - `Player.cpp`: `Player::AddScore` level calculation rewritten to `Score / 500 + 1` (capped at 12). This fixes an uninitialized `level2` at exact multiples of 500, but it **changes original behavior**.
@@ -43,13 +45,19 @@ Decide whether the `AddScore` fix belongs in the "original" tag. My recommendati
 
 ## Phase 3 – .NET port
 
-### Open decisions (ask the user; recommendations in brackets)
+### Decided (the original open questions are answered)
+- **Rendering:** MonoGame DesktopGL on net10.0. It runs on Windows, macOS and Linux (`.github/workflows/release.yml`).
+- **Repo layout:** the .NET port is at the repo root, and the C++ original is in `Original/`.
+- **Fidelity:** the modern look is the default. The classic sprite set toggles with F2. Faithful collision is `CollisionMode.Original`.
+- **Saves:** `scores.json` and `settings.json` in `%AppData%\Guardian` (or `~/.config/Guardian`). A one-time import reads `scores.xml`.
+
+Superseded (the questions as first written):
 1. **Rendering technology** [MonoGame; WinForms/WPF canvas if staying close to the original]. The Designer's doc also lists Direct2D and SDL2 for a C++ upgrade, so confirm that the user wants the .NET path rather than modernizing in C++.
 2. **Repo layout** [same repo, .NET port at the root, the original moved to `Original/`].
 3. **Fidelity** [ask: an exact copy of the original feel, or room to redesign?]. The Designer's open question is whether the 2001 look should remain an option.
 
 ### Recommended approach
-- Target .NET 8 or later (LTS), C#.
+- Target .NET 10 (`net10.0`), C#. Decided: .NET 10.
 - Fixed-timestep game loop with delta time. This replaces the Win32 timers, whose speed varies by machine.
 - Replace the magic-number enemy identification with an `EnemyType` enum and a data table (size, points, speed, behavior). Do this before changing any sprites.
 - Replace the singly linked lists with `List<T>` or similar. Removal during iteration is fragile in the original.
@@ -64,7 +72,7 @@ Decide whether the `AddScore` fix belongs in the "original" tag. My recommendati
   - Big rock: 15 points, splits into two small rocks that drift diagonally.
   - Comet: 30 points, unlocks at level 2.
   - Alien: 25 points, unlocks at level 4, moves horizontally at y=10 and never descends.
-- **Levels:** the level rises every 500 points, up to a cap of 12. Spawn interval goes from 3000 ms down to about 500 ms. Every third level, rocks move faster. Every fourth level gives an extra life.
+- **Levels:** the level rises every 250 points in the port (`GameConfig.PointsPerLevel`), up to a cap of 12. The original used 500 (`Player.cpp:73`). The change is deliberate. Spawn interval goes from 3000 ms down to about 500 ms. Every third level, rocks move faster. Every fourth level gives an extra life.
 - **Lives:** start with 3. A rock hitting the ship costs a life. Three missed rocks cost a life. A missed rock also costs double its point value.
 - **Firing:** one shot at a time, repeating about every 400 ms while Space is held. Shots are 8×30 and move 20 px every 10 ms.
 - **Controls:** left and right arrows to move, Space to fire, P to pause.
@@ -84,7 +92,7 @@ Decide whether the `AddScore` fix belongs in the "original" tag. My recommendati
 - Memory and handle leaks: `ShipHit` reloads 4 bitmaps per hit and never frees them, and `nBuffer` is leaked.
 - `ios::nocreate` was replaced in `HighScores::SaveScore` by an existence check, which preserves the old no-create behavior.
 
-## Resume checklist
+## Resume checklist (obsolete: the port is done)
 1. Check whether a compiler is available now (`vswhere`). If not, ask the user about the install.
 2. Look at `git status`. Confirm what the Designer has changed since this was written.
 3. Run Phase 1 and report build and run results honestly. Don't claim success without running the game.

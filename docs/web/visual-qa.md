@@ -23,7 +23,7 @@ Read-only review. No code was changed.
 | 06 Pause | Yes | Panel, "PAUSED", the highlighted RESUME row, QUIT TO MENU and the hint match. The background dims as in the mockup. | None |
 | 07 Game over (new high score) | Mostly | Panel size and position, title colour, red rule, stats row, the three buttons (selected PLAY AGAIN) and the hint match. The "NEW HIGH SCORE! RANK n" banner is a square box; ui-spec 6 asks for a pill with radius 15. The final score has no gold glow on a new high score (ui-spec 6 asks for one). | Low |
 | 08 About | Mostly | Panel, avatar and ring, name, URL, rules and fonts line match. The "GUARDIAN" logo has no teal glow. The URL has no focus ring, although ui-spec 7 asks for one (and for "ENTER OPEN REPO" in the hint) because Enter opens the repo in this build. The hint is mixed case and sits close to the bottom edge of the panel. The version reads "2.0.0" (live value; the mockup shows a placeholder, so this is not a difference). | Medium (focus ring, logo glow); Low (hint) |
-| 09 How to play | Not captured | No web capture in the e2e folder, so the visual match is unverified. The mockup's text says "Level up every 500 points"; the code uses `PointsPerLevel = 250` (a deliberate change), so the mockup text is out of date, not the build. | Low (mockup text); process gap (no capture) |
+| 09 How to play | Not captured | No web capture in the e2e folder, so the visual match is unverified. The mockup's text says "Level up every 500 points"; the code uses `PointsPerLevel = 250` (a deliberate change), so the mockup text is out of date, not the build. Still open at 2026-12-05: `tools/art/make_ui.py` (line 244) and `art-preview/ui/09_how_to_play.png` still say 500. | Low (mockup text); process gap (no capture) |
 
 ## Top issues
 

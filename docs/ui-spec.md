@@ -170,7 +170,7 @@ Replaces `GuardianHelp.chm`. Panel (75,40)–(715,540), 640×500. Static, no ani
 | Enemy rows | pitch 52, first row top y=202; sprite fits a 96×50 box at x=107 (scale ≤ 1, centred); name L x=217 at row+17 (Orbitron 14); note L x=217 at row+38 (Mono 12 dim); points L x=405 centred vertically (Mono 20 gold); level L x=495 (Mono 20 text) | | |
 | Rows | SMALL ROCK 10 / L1 "falls straight down"; BIG ROCK 15 / L1 "splits into two small rocks"; COMET 30 / L2 "falls straight down"; ALIEN 25 / L4 "flies sideways, never descends" | | |
 | Rule | x 105–685, y≈416 | – | teal 24% |
-| Rules block | keyword L x=107 (Mono 13 `#4FE8E0`), text L x=185 (Mono 13 text), line pitch 24, first line y≈438 | | LIVES: start with 3; a rock hitting your ship costs a life. BREACH: 3 rocks past you also cost a life and each costs double its points. LEVELS: every 500 points, max 12; every 4th level gives a life |
+| Rules block | keyword L x=107 (Mono 13 `#4FE8E0`), text L x=185 (Mono 13 text), line pitch 24, first line y≈438 | | LIVES: start with 3; a rock hitting your ship costs a life. BREACH: 3 rocks past you also cost a life and each costs double its points. LEVELS: every 250 points, max 12; every 4th level gives a life |
 | Hint | C (395,524) | Mono 12 | dim |
 
 Keys: any key or Esc returns to the title (or to pause, if opened from there in a later version).

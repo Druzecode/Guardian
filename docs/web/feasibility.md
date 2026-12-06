@@ -74,7 +74,9 @@ The px-per-tick rules (shot 20 px per 15.625 ms, rock 1–5 px per tick, ship 15
 
 So roughly **96 port verbatim, ~55 with small changes, ~20 rewritten, 1–2 dropped**. Writing the simulation tests first (TDD against the C# suite as the oracle) is the best way to prove the JS port matches.
 
-## Open questions for the manager/user
+## Open questions (answered)
+
+Answered: 1, hosting is GitHub Pages and the game also works from `file://`. 2, touch shipped. 3, the `scores.xml` import was dropped (`proposal.md` decision 5).
 1. Must the game work from `file://` (double-click), or is hosting (GitHub Pages) acceptable? This choice drives the module and loading architecture.
 2. Is touch support wanted in v1, or kept as an optional extra?
 3. Keep the `scores.xml` import (as a file-picker) or drop it for web?

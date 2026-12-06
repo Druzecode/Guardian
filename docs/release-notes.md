@@ -11,7 +11,7 @@
 - **Menus and high scores.** A title menu, name entry, a top-5 high-score table (your 2001 `scores.xml` is imported once), pause, game over and a How to Play screen.
 - **F2 switches to the classic 2001 sprites** (and back) while you play.
 
-The rules are unchanged: 10 points for a small rock, 15 for a big rock (it splits in two), 30 for a comet (from level 2) and 25 for an alien (from level 4). You start with 3 lives, three rocks getting past you cost a life, and the level rises every 500 points. Every fourth level gives an extra life.
+The rules are unchanged: 10 points for a small rock, 15 for a big rock (it splits in two), 30 for a comet (from level 2) and 25 for an alien (from level 4). You start with 3 lives, three rocks getting past you cost a life, and the level rises every 250 points. Every fourth level gives an extra life.
 
 ## Controls
 
