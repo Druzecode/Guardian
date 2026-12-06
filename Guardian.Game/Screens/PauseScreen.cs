@@ -3,7 +3,8 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Guardian.Game;
 
-/// <summary>Pause overlay over the frozen game. RESUME, or QUIT TO MENU (which records no score).</summary>
+/// <summary>Pause overlay over the frozen game. RESUME, or QUIT TO MENU, which ends the run as if the last life was
+/// lost (issue #21): game-over screen with the final score, then name entry for a top-5 score.</summary>
 public sealed class PauseScreen(GameServices services, GameplayScreen game) : Screen(services)
 {
     private bool _quitSelected;
@@ -23,9 +24,15 @@ public sealed class PauseScreen(GameServices services, GameplayScreen game) : Sc
         if (input.Pressed(Keys.Up) || input.Pressed(Keys.Down)) _quitSelected = !_quitSelected;
         if (input.Pressed(Keys.Enter))
         {
-            if (_quitSelected) Manager.ReturnToTitle();
+            if (_quitSelected) Quit();
             else Resume();
         }
+    }
+
+    private void Quit()
+    {
+        Manager.Pop();
+        game.EndRun();
     }
 
     private void Resume()

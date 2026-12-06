@@ -109,4 +109,26 @@ H.test('LevelUp_ShortensTheSpawnInterval_ForTheNextSpawn', () => {
   advance(sim, 2750);
   H.eq(sim.enemies.length, 2);
 });
+
+// Issue #21 (web-only names; mirrored in Guardian.Core.Tests GameFlowTests.EndRun_*).
+H.test('EndRun_EndsTheGameWithTheScoreSoFar_AsAGameOver', () => {
+  const sim = new GameSimulation({}, new ScriptedRandom(SmallRollValue, 100));
+  sim.progress.addScore(C.pointsPerLevel + 30);
+  advance(sim, 1000);
+
+  const events = sim.endRun();
+
+  H.eq(events.length, 1);
+  const over = single(ofKind(events, 'GameOver'));
+  H.eq([over.finalScore, over.level, over.accuracy], [C.pointsPerLevel + 30, 2, sim.accuracy]);
+  ok(sim.isGameOver, 'sim is game over');
+  H.eq(advance(sim, 5000, FireHeld).length, 0, 'nothing advances afterwards');
+});
+
+H.test('EndRun_WorksWhilePaused_AndOnlyOnce', () => {
+  const sim = new GameSimulation({}, new ScriptedRandom(SmallRollValue, 100));
+  sim.togglePause();
+  H.eq(ofKind(sim.endRun(), 'GameOver').length, 1);
+  H.eq(sim.endRun().length, 0, 'already over: no second GameOver');
+});
 })();

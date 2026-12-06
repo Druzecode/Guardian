@@ -521,19 +521,22 @@ H.test('Pause_ConfirmOnResumeResumes', () => {
   H.eq([stack.size, resumed], [2, 1]);
 });
 
-H.test('Pause_DownThenConfirmQuitsToTitleWithoutResuming', () => {
-  let quit = 0, resumed = 0;
-  const { stack } = pauseSetup({ onResume: () => { resumed++; }, onQuit: () => { quit++; } });
+// Issue #21: QUIT TO MENU closes the pause and hands the run to the game (onQuit), which ends it as a game over.
+// It no longer drops straight to the title, which skipped the score.
+H.test('Pause_DownThenConfirmQuitClosesThePauseAndEndsTheRunWithoutResuming', () => {
+  let quit = 0, resumed = 0, nav = null;
+  const { stack } = pauseSetup({ onResume: () => { resumed++; }, onQuit: (app) => { quit++; nav = app?.nav; } });
   for (let i = 0; i < 3; i++) stack.update(0, acts({ down: true }));   // RESUME, REDUCE, SOUND, QUIT TO MENU
   stack.update(0, acts({ confirm: true }));
-  H.eq([stack.size, quit, resumed], [1, 1, 0]);
+  H.eq([stack.size, quit, resumed], [2, 1, 0]);                       // title + the game, which ends the run
+  H.eq(typeof nav?.push, 'function', 'onQuit gets the stack context, to push the game-over screen');
 });
 
 H.test('Pause_TapOnTheQuitRowQuits', () => {
   let quit = 0;
   const { stack } = pauseSetup({ onQuit: () => { quit++; } });
   H.eq(stack.tap(395, 392), true);   // fourth row, keyboard layout (four rows: panel 171-459)
-  H.eq([stack.size, quit], [1, 1]);
+  H.eq([stack.size, quit], [2, 1]);
 });
 
 // Pause rows: RESUME, SOUND, FULLSCREEN (only where supported), QUIT TO MENU. SOUND and FULLSCREEN share their
@@ -778,6 +781,23 @@ H.test('GameOver_EscapeReturnsToTitle', () => {
   const stack = stackWith(app, probe('title'), probe('game'), new (S().GameOverScreen)(app, result(10)));
   stack.update(1000, acts({ back: true }));
   H.eq(stack.size, 1);
+});
+
+// Issue #15: Left/Right on a new high score must move the selection, not open the table (the table opens on the
+// first non-arrow key). Enter on HIGH SCORES opens it.
+H.test('GameOver_ArrowsMoveTheSelectionAndDoNotOpenHighScores', () => {
+  const app = makeApp();
+  const screen = new (S().GameOverScreen)(app, result(1200));
+  const stack = stackWith(app, probe('title'), screen);
+  stack.update(1000, acts({ right: true, anyKey: true }));
+  H.eq([screen.button, screen.scoresShown, stack.size], [1, false, 2]);
+  stack.update(0, acts({ left: true, anyKey: true }));
+  H.eq([screen.button, screen.scoresShown, stack.size], [0, false, 2]);
+  stack.update(0, acts({ left: true, anyKey: true }));   // wraps to MENU
+  H.eq([screen.button, stack.size], [2, 2]);
+  stack.update(0, acts({ right: true, anyKey: true }));  // back to HIGH SCORES
+  stack.update(0, acts({ confirm: true, anyKey: true }));
+  H.eq([screen.scoresShown, stack.size], [true, 3]);
 });
 
 H.test('GameOver_KeysDuringTheCountUpDoNotActOnButtons', () => {

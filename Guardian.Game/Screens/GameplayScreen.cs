@@ -55,11 +55,26 @@ public sealed class GameplayScreen : Screen
             new InputState(input.Held(Keys.Left), input.Held(Keys.Right), input.Held(Keys.Space)));
         Services.Effects.Handle(events, _sim, classic: _set == SpriteSet.Classic);
 
-        if (_sim.IsGameOver)
-        {
-            var p = _sim.Progress;
-            Manager.Push(new GameOverScreen(Services, _pilot, p.Score, p.Level, _sim.Accuracy, _sim.Hits, _sim.ShotsFired));
-        }
+        if (_sim.IsGameOver) ShowGameOver();
+    }
+
+    /// <summary>
+    /// QUIT TO MENU (issue #21): ends the run as if the last life was lost. The sim emits the normal GameOver event
+    /// (effects and music react) and the game-over screen opens, which records the score and leads on to name entry
+    /// for a top-5 score, exactly as after a normal game over.
+    /// </summary>
+    public void EndRun()
+    {
+        var events = _sim.EndRun();
+        if (events.Count == 0) return;
+        Services.Effects.Handle(events, _sim, classic: _set == SpriteSet.Classic);
+        ShowGameOver();
+    }
+
+    private void ShowGameOver()
+    {
+        var p = _sim.Progress;
+        Manager.Push(new GameOverScreen(Services, _pilot, p.Score, p.Level, _sim.Accuracy, _sim.Hits, _sim.ShotsFired));
     }
 
     public override void Draw(Ui ui)

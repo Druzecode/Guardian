@@ -122,6 +122,17 @@ G.GameSimulation = class GameSimulation {
   // Advances the game by dtMs milliseconds, firing each internal timer as many times as its effective period fits,
   // and returns the events raised (empty when paused or game over). A new array each call.
   // A zero or negative dt returns at once without reading input, so a press delivered with dt = 0 is lost.
+  // Ends the run now, as if the last life had been lost (issue #21: QUIT TO MENU and other mid-game quits). Returns
+  // the normal GameOver event with the score, level and accuracy so far, so the caller shows the game-over screen and
+  // the score can reach the high-score table. Works while paused; no events if the game is already over.
+  endRun() {
+    this._events = [];
+    if (this._gameOver) return this._events;
+    this._gameOver = true;
+    this._events.push(E.GameOver(this._progress.score, this._progress.level, this.accuracy));
+    return this._events;
+  }
+
   update(dtMs, input = G.InputState.none) {
     this._events = [];
     if (this._paused || this._gameOver || !(dtMs > 0)) return this._events;

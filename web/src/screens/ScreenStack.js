@@ -35,7 +35,7 @@
 //   Gameplay as a screen: the frozen game must be a NON-overlay screen on the stack, so that the pause and
 //   game-over overlays draw on top of it and returnToTitle() removes it. PauseScreen takes callbacks:
 //     new G.Screens.PauseScreen(app, { onResume() { /* end pause, start the 500 ms grace */ },
-//                                      onQuit() { /* end the game without recording a score */ } })
+//                                      onQuit(app) { /* pause closed: end the run as a game over (issue #21) */ } })
 //   GameOverScreen records the score itself (as the .NET screen does). If main.js also records it, the score
 //   is added twice. Create the game-over screen only once per game.
 //

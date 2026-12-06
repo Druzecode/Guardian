@@ -123,6 +123,21 @@ public sealed class GameSimulation
     /// Advances the game by <paramref name="dt"/>, firing each internal timer as many times as its effective period fits,
     /// and returns the events raised (empty when paused or game over). The returned list is reused/replaced on the next call.
     /// </summary>
+    /// <summary>
+    /// Ends the run now, as if the last life had been lost (issue #21: QUIT TO MENU and other mid-game quits).
+    /// Returns the normal <see cref="GameOver"/> event with the score, level and accuracy so far, so the caller shows
+    /// the game-over screen and the score can reach the high-score table. Works while paused. Does nothing (no events)
+    /// if the game is already over. Nothing else changes: the field and the ship stay as they were.
+    /// </summary>
+    public IReadOnlyList<GameEvent> EndRun()
+    {
+        _events.Clear();
+        if (_gameOver) return _events;
+        _gameOver = true;
+        _events.Add(new GameOver(_progress.Score, _progress.Level, Accuracy));
+        return _events;
+    }
+
     public IReadOnlyList<GameEvent> Update(TimeSpan dt, InputState input)
     {
         _events.Clear();

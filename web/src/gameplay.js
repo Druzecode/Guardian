@@ -43,8 +43,19 @@ class GameplayScreen {
   pause(app) {
     app.nav.push(new G.Screens.PauseScreen(this.app, {
       onResume: () => this.startResumeGrace(),
-      onQuit: () => {},                   // returnToTitle already dropped this screen; no score is recorded
+      onQuit: (app) => this.endRun(app), // the pause has closed; end the run here (issue #21)
     }));
+  }
+
+  // QUIT TO MENU (issue #21): ends the run as if the last life was lost. The sim emits the normal GameOver event
+  // (music stops, effects react) and the game-over screen opens at once, with no explosion to wait for. It records
+  // the score and leads on to name entry for a top-5 score, exactly as after a normal game over.
+  endRun(app) {
+    const events = this.sim.endRun();
+    if (events.length === 0) return;
+    this.deps.audio.handle(events);
+    this.deps.effects.handle(events, this.sim);
+    this.showGameOver(app);
   }
 
   // dtMs in milliseconds (ScreenStack convention).

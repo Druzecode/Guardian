@@ -114,6 +114,34 @@ public class GameFlowTests
     }
 
     [Fact]
+    public void EndRun_EndsTheGameWithTheScoreSoFar_AsAGameOver()
+    {
+        // Issue #21: QUIT TO MENU ends the run as if the last life was lost.
+        var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100));
+        sim.Progress.AddScore(GameConfig.PointsPerLevel + 30);
+        Advance(sim, 1000);
+
+        var events = sim.EndRun();
+
+        var over = Assert.Single(events.OfType<GameOver>());
+        Assert.Single(events);
+        Assert.Equal(GameConfig.PointsPerLevel + 30, over.FinalScore);
+        Assert.Equal(2, over.Level);
+        Assert.Equal(sim.Accuracy, over.Accuracy);
+        Assert.True(sim.IsGameOver);
+        Assert.Empty(Advance(sim, 5000, FireHeld));   // nothing advances afterwards
+    }
+
+    [Fact]
+    public void EndRun_WorksWhilePaused_AndOnlyOnce()
+    {
+        var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100));
+        sim.TogglePause();
+        Assert.Single(sim.EndRun().OfType<GameOver>());
+        Assert.Empty(sim.EndRun());                   // already over: no second GameOver
+    }
+
+    [Fact]
     public void LevelUp_ShortensTheSpawnInterval_ForTheNextSpawn()
     {
         var sim = new GameSimulation(new GameOptions(), new ScriptedRandom(SmallRollValue, 100, SmallRollValue, 200));

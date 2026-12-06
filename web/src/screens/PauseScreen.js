@@ -2,9 +2,9 @@
 'use strict';
 // Port of Guardian.Game/Screens/PauseScreen.cs (ui-spec 5). An overlay over the frozen game: RESUME, then the settings
 // rows (ToggleRows.js: BUTTON SIDE on touch, REDUCE EFFECTS, SOUND, FULLSCREEN where supported), then QUIT TO MENU
-// (which records no score). P or Esc resumes. The game owns the pause timing, so the callbacks do the work: onResume
-// starts the 500 ms grace, onQuit ends the game without recording a score. The settings rows change at once and keep
-// the pause open.
+// (issue #21: ends the run as if the last life was lost). P or Esc resumes. The game owns the pause timing and the run,
+// so the callbacks do the work: onResume starts the 500 ms grace; onQuit(app) runs after the pause has closed and ends
+// the run (game-over screen, then name entry for a top-5 score). The settings rows change at once and keep the pause open.
 const G = (globalThis.Guardian ??= {});
 G.Screens = Object.assign(G.Screens ?? {}, {});
 
@@ -83,8 +83,8 @@ class PauseScreen {
   }
 
   quit(app) {
-    app.nav.returnToTitle();
-    this.onQuit();
+    app.nav.pop();
+    this.onQuit(app);
   }
 
   get touch() { return this.app.lastInput === 'touch'; }
